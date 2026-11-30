@@ -96,6 +96,10 @@ select{min-height:36px;max-width:100%;border-radius:8px;border:1.5px solid var(-
 .field input{width:100%;height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-family:var(--display);font-weight:600;font-size:22px;padding:0 10px;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0}
 .field input.txt{font-family:var(--body);font-size:16px;font-weight:500}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:600;font-size:14px;line-height:1.1;padding:4px 2px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.meal.skipped .check{display:flex;align-items:center;justify-content:center;opacity:.4}
 .trow{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center}
 .trow .kmf{width:96px}
 
@@ -171,6 +175,12 @@ var WEEK=[
  {t:"amber",tr:"Full Rest Day",m:["omelette","quinoa","coco","salad"],lift:0,run:0,rope:0}
 ];
 var MEALS=["Meal 1 · Morning","Meal 2 · Lunch","Meal 3 · Snack","Meal 4 · Dinner"];
+var MODES={
+ plan:{n:"Plan",skip:[]},
+ omad:{n:"OMAD",skip:[0,2],done:"OMAD done",d:"One sitting: the lunch and dinner dishes together, breakfast and snack skipped. Include or skip any dish below."},
+ f24:{n:"24 h fast",skip:[0,1,2],goal:24,done:"Fast day done",d:"Dinner to dinner: only tonight's dinner. Start the timer after yesterday's dinner."},
+ f36:{n:"36 h fast",skip:[0,1,2,3],goal:36,done:"Fast day done",d:"No meals today: from last night's dinner to tomorrow's breakfast."}
+};
 var CP=[["2026-12-01",95],["2026-12-31",92.8],["2027-01-31",90.5],["2027-02-28",88.3],["2027-03-31",86]];
 var START=CP[0][0],END=CP[4][0],RATE=0.52,AVG_K=2133,AVG_P=242;
 
@@ -242,9 +252,9 @@ function ensurePersist(){
 
 /* ---------- State ---------- */
 var KEY="recomp-v1";
-var S={days:{}};
+var S={days:{},fast:null};
 var storeOK=true,view="today",cur=today(),flash="",ask="",pts=[];
-function norm(o){return {days:(o&&o.days&&typeof o.days==="object")?o.days:{}};}
+function norm(o){return {days:(o&&o.days&&typeof o.days==="object")?o.days:{},fast:(o&&o.fast&&o.fast.start&&o.fast.goal)?{start:+o.fast.start,goal:+o.fast.goal}:null};}
 function load(){
   return Store.init().then(function(){return Store.get(KEY);}).then(function(v){if(v&&typeof v==="object")S=norm(v);}).catch(function(){storeOK=false;});
 }
@@ -253,7 +263,7 @@ function save(){
   var snap;try{snap=JSON.parse(JSON.stringify(S));}catch(e){return;}
   saveQ=saveQ.then(function(){return Store.set(KEY,snap);}).then(function(){storeOK=true;},function(){storeOK=false;});
 }
-function blank(d){return {meals:WEEK[dow(d)].m.map(function(r){return {r:r,d:false};}),x:[],lift:false,rope:false,run:"",w:""};}
+function blank(d){return {meals:WEEK[dow(d)].m.map(function(r){return {r:r,d:false,s:false};}),x:[],lift:false,rope:false,run:"",w:"",mode:"plan",fd:false};}
 function getDay(d){return S.days[d]||blank(d);}
 function edit(d,fn){if(!S.days[d])S.days[d]=blank(d);fn(S.days[d]);save();}
 
@@ -264,11 +274,34 @@ function n0(x){return Math.round(x).toLocaleString("en-US");}
 function n1(x){return (Math.round(x*10)/10).toFixed(1);}
 function totals(day,doneOnly){
   var t={k:0,p:0,f:0,c:0};
-  day.meals.forEach(function(m){var r=R[m.r];if(r&&(!doneOnly||m.d)){t.k+=r.k;t.p+=r.p;t.f+=r.f;t.c+=r.c;}});
+  day.meals.forEach(function(m){var r=R[m.r];if(r&&!m.s&&(!doneOnly||m.d)){t.k+=r.k;t.p+=r.p;t.f+=r.f;t.c+=r.c;}});
   (day.x||[]).forEach(function(x){t.k+=x.k||0;t.p+=x.p||0;t.f+=x.f||0;t.c+=x.c||0;});
   return t;
 }
-function doneCount(day){return day.meals.filter(function(m){return m.d;}).length;}
+function doneCount(day){return day.meals.filter(function(m){return m.d&&!m.s;}).length;}
+function active(day){return day.meals.filter(function(m){return !m.s;}).length;}
+function modeOf(day){return MODES[day.mode]?day.mode:"plan";}
+function complete(day){
+  var a=active(day);
+  if(MODES[modeOf(day)].goal)return doneCount(day)===a&&!!day.fd;
+  return a>0&&doneCount(day)===a;
+}
+function fmtH(hh){var m=Math.max(0,Math.round(hh*60));return Math.floor(m/60)+" h "+pad(m%60)+" min";}
+function localDT(ts){var d=new Date(ts);return iso(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes());}
+function fastHTML(mode){
+  var g=MODES[mode].goal,h="";
+  if(S.fast){
+    var el=(Date.now()-S.fast.start)/3600000,goal=S.fast.goal,end=new Date(S.fast.start+goal*3600000),hit=el>=goal;
+    h+='<div class="row between wrap" style="align-items:baseline"><span class="big" style="font-size:32px">'+fmtH(el)+'</span>'+(hit?'<span class="pill ok">'+goal+' h reached</span>':'<span class="small muted num">of '+goal+' h · '+fmtH(goal-el)+' left</span>')+'</div>'+
+      '<div class="track'+(hit?" ok":"")+'"><i style="width:'+Math.min(100,100*el/goal)+'%"></i></div>'+
+      '<p class="small muted num">'+(hit?"Goal reached ":"Ends ")+fmtDate(iso(end))+' at '+pad(end.getHours())+':'+pad(end.getMinutes())+'</p>'+
+      '<label class="field">Fast started<input class="txt" type="datetime-local" id="f-start" data-a="fstartset" value="'+localDT(S.fast.start)+'"></label>'+
+      '<button type="button" class="btn ghost" data-a="fend">End fast</button>';
+  }else if(g){
+    h+='<button type="button" class="btn" data-a="fstart" data-v="'+g+'">Start '+g+' h fast timer</button><p class="small muted">Started earlier? Start the timer, then set the real start time.</p>';
+  }
+  return h;
+}
 function weights(){
   return Object.keys(S.days).filter(function(d){return num(S.days[d].w)!==null;}).sort().map(function(d){return {d:d,w:num(S.days[d].w)};});
 }
@@ -316,26 +349,40 @@ function renderToday(){
   if(flash){h+='<p class="note">'+esc(flash)+'</p>';flash="";}
   if(!storeOK)h+='<p class="note warn">Storage is unavailable here. Entries will be lost when the page closes.</p>';
   h+=typeCard(d);
+  var mode=modeOf(day),act=active(day),base=0;p.m.forEach(function(k){base+=R[k].k;});
+  h+='<div class="card"><div class="row between wrap"><h2>Eating pattern</h2><span class="pill">Optional</span></div><div class="seg">'+
+    ["plan","omad","f24","f36"].map(function(k){return '<button type="button" data-a="mode" data-v="'+k+'" aria-pressed="'+(mode===k)+'">'+MODES[k].n+'</button>';}).join("")+'</div>';
+  if(mode!=="plan"){
+    h+='<p class="small">'+MODES[mode].d+'</p>';
+    if(base-pl.k>0)h+='<p class="small muted num">About '+n0(base-pl.k)+' kcal under the usual plan for this day, roughly '+(Math.round((base-pl.k)/77)/100).toFixed(2)+' kg of extra loss.</p>';
+    if(MODES[mode].goal&&(p.lift||p.run||p.rope))h+='<p class="note warn">This is a training day ('+esc(p.tr)+'). The guide puts carbs around hard sessions, so a rest day (Wed or Sun) suits a fast better.</p>';
+  }
+  if(MODES[mode].goal||S.fast)h+='<div id="fastbox" data-m="'+mode+'" style="display:flex;flex-direction:column;gap:10px">'+fastHTML(mode)+'</div>';
+  if(MODES[mode].goal)h+='<div class="trow"><button type="button" class="check" data-a="tog" data-v="fd" aria-pressed="'+!!day.fd+'" aria-label="Fast completed">✓</button><div><strong>Fast completed</strong><div class="small muted">Ticked automatically when you end the timer past '+MODES[mode].goal+' h</div></div></div>';
+  h+='</div>';
 
-  var over=e.k>T.max+50,left=pl.k-e.k,pill;
-  if(over)pill='<span class="pill warn">Over by '+n0(e.k-T.max)+' kcal</span>';
-  else if(dc===day.meals.length)pill='<span class="pill ok">Nutrition on plan</span>';
-  else pill='<span class="pill">'+dc+' of '+day.meals.length+' meals</span>';
+  var over=mode==="plan"?e.k>T.max+50:e.k>pl.k+100,left=pl.k-e.k,pill;
+  if(over)pill='<span class="pill warn">Over by '+n0(mode==="plan"?e.k-T.max:e.k-pl.k)+' kcal</span>';
+  else if(complete(day))pill='<span class="pill ok">'+(mode==="plan"?"Nutrition on plan":MODES[mode].done)+'</span>';
+  else if(act===0)pill='<span class="pill">Fasting</span>';
+  else pill='<span class="pill">'+dc+' of '+act+(act===1?' meal':' meals')+'</span>';
   h+='<div class="card"><div class="row between wrap"><h2>Eaten</h2>'+pill+'</div>'+
     '<div class="row between wrap" style="align-items:baseline"><span class="big">'+n0(e.k)+'<span class="muted" style="font-size:18px"> / '+n0(pl.k)+' kcal</span></span>'+
-    '<span class="small muted num">'+(left>0?n0(left)+' kcal left':'Plan complete')+'</span></div>'+
-    '<div class="track'+(over?" over":(dc===day.meals.length?" ok":""))+'"><i style="width:'+Math.min(100,pl.k?100*e.k/pl.k:0)+'%"></i></div>'+
+    '<span class="small muted num">'+(left>0?n0(left)+' kcal left':(act===0?'No meals today':'Plan complete'))+'</span></div>'+
+    '<div class="track'+(over?" over":(complete(day)?" ok":""))+'"><i style="width:'+Math.min(100,pl.k?100*e.k/pl.k:0)+'%"></i></div>'+
     '<div class="meters">'+meter("Protein",e.p,pl.p," g")+meter("Fat",e.f,pl.f," g",pl.f*1.1)+meter("Carbs",e.c,pl.c," g",pl.c*1.1)+'</div></div>';
 
-  h+='<div class="card"><h2>Meals</h2>';
+  h+='<div class="card"><h2>'+(mode==="omad"?"One meal":"Meals")+'</h2>';
   day.meals.forEach(function(m,i){
     var r=R[m.r],tg=TAG[r.t],sw=m.r!==p.m[i];
+    if(m.s){h+='<div class="meal skipped"><span class="check" aria-hidden="true">–</span><div class="mbody"><span class="small muted">'+MEALS[i]+' · skipped</span><div class="row between wrap"><s class="muted">'+esc(r.n)+'</s><button type="button" class="link" data-a="skip" data-i="'+i+'">Include</button></div></div></div>';return;}
     h+='<div class="meal"><button type="button" class="check" data-a="meal" data-i="'+i+'" aria-pressed="'+m.d+'" aria-label="'+(m.d?"Unmark ":"Mark eaten: ")+esc(r.n)+'">✓</button>'+
       '<div class="mbody"><span class="small muted">'+MEALS[i]+'</span>'+
       '<div class="row wrap" style="gap:6px"><strong>'+esc(r.n)+'</strong><span class="tagl '+tg[1]+'">'+tg[0]+'</span>'+(sw?'<span class="pill">Swapped</span>':'')+'</div>'+
       '<span class="small num">'+n0(r.k)+' kcal · '+n0(r.p)+' P · '+n0(r.f)+' F · '+n0(r.c)+' C'+(r.est?' (estimate)':'')+'</span>'+
       '<span class="small muted">'+esc(r.i)+'</span>'+
       '<label class="swap small">Swap <select data-a="swap" data-i="'+i+'" id="swap-'+i+'">'+ORDER.map(function(k){return '<option value="'+k+'"'+(k===m.r?" selected":"")+'>'+esc(R[k].n)+' · '+R[k].k+'</option>';}).join("")+'</select></label>'+
+      '<button type="button" class="link" style="align-self:flex-start;color:var(--muted);min-height:32px" data-a="skip" data-i="'+i+'">Skip this meal</button>'+
       '</div></div>';
   });
   h+='</div>';
@@ -363,9 +410,10 @@ function renderToday(){
 
 function renderWeek(){
   var m=monday(cur),days=[],i;for(i=0;i<7;i++)days.push(addDays(m,i));
-  var lifts=0,km=0,ropes=0,full=0,sk=0,sp=0,wk=[];
+  var lifts=0,km=0,ropes=0,full=0,np=0,sk=0,sp=0,wk=[],fl=[];
   days.forEach(function(d){var x=getDay(d);if(x.lift)lifts++;if(x.rope)ropes++;km+=num(x.run)||0;
-    if(doneCount(x)===x.meals.length){full++;var t=totals(x,true);sk+=t.k;sp+=t.p;}
+    if(complete(x)){full++;if(modeOf(x)==="plan"){np++;var t=totals(x,true);sk+=t.k;sp+=t.p;}}
+    if(modeOf(x)!=="plan")fl.push('<div class="row between"><span><strong>'+fmtDate(d)+'</strong> · '+MODES[modeOf(x)].n+(x.fh?' <span class="small muted num">'+fmtH(x.fh)+'</span>':'')+'</span>'+(complete(x)?'<span class="pill ok">Done</span>':'<span class="pill">Planned</span>')+'</div>');
     if(num(x.w)!==null)wk.push(num(x.w));});
   var h='<div class="row between"><button type="button" class="step" data-a="week" data-v="-7" aria-label="Previous week">‹</button>'+
     '<div style="text-align:center"><h1>Week</h1><div class="small muted">'+fmtShort(m)+' – '+fmtShort(days[6])+'</div></div>'+
@@ -377,13 +425,14 @@ function renderWeek(){
   }
   h+='<div class="card"><h2>Weekly exercise anchor</h2>'+anchor("Lifting",lifts,4,5,"sessions")+anchor("Running",km,15,20,"km")+anchor("Jump rope",ropes,2,3,"sessions")+'</div>';
   h+='<div class="card"><h2>Nutrition</h2><div class="meter"><span class="lab">Days fully on plan</span><span class="val">'+full+'<span class="muted" style="font-size:14px"> / 7 days</span></span><div class="track'+(full>=6?" ok":"")+'"><i style="width:'+100*full/7+'%"></i></div></div>'+
-    (full?'<p class="small num">Average on complete days: <strong>'+n0(sk/full)+' kcal</strong> and <strong>'+n0(sp/full)+' g protein</strong>. Plan average: '+n0(AVG_K)+' kcal, '+AVG_P+' g.</p>':'<p class="small muted">Tick all four meals on a day to count it here.</p>')+
+    (np?'<p class="small num">Average on complete 4-meal days: <strong>'+n0(sk/np)+' kcal</strong> and <strong>'+n0(sp/np)+' g protein</strong>. Plan average: '+n0(AVG_K)+' kcal, '+AVG_P+' g.</p>':'<p class="small muted">Tick every planned meal on a day to count it here.</p>')+
     (wk.length>1?'<p class="small num">Weight this week: '+n1(wk[0])+' → '+n1(wk[wk.length-1])+' kg ('+(wk[wk.length-1]-wk[0]>0?"+":"")+n1(wk[wk.length-1]-wk[0])+' kg). Plan: −'+RATE+' kg per week.</p>':'')+'</div>';
+  h+='<div class="card"><div class="row between wrap"><h2>Fasting and OMAD</h2><span class="pill">Optional</span></div>'+(fl.length?fl.join(""):'<p class="small muted">None this week. To add one, open a day and pick OMAD, 24 h fast or 36 h fast under Eating pattern. A rest day suits a fast best.</p>')+'</div>';
   h+='<div class="card"><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Meals</th><th class="r">kcal</th><th>Done</th><th class="r">kg</th></tr></thead><tbody>';
   days.forEach(function(d){var x=getDay(d),p=WEEK[dow(d)],t=totals(x,true),dc=doneCount(x),tr=[];
     if(x.lift)tr.push("Lift");if(num(x.run))tr.push("Run "+n1(num(x.run)));if(x.rope)tr.push("Rope");
     h+='<tr class="'+(d===today()?"today":"")+'"><td class="t-'+p.t+'"><button type="button" class="dayb" data-a="goto" data-v="'+d+'"><span class="dot"></span>'+fmtDate(d)+'<br><span class="small muted" style="font-weight:400">'+esc(p.tr)+'</span></button></td>'+
-      '<td class="r">'+dc+'/'+x.meals.length+'</td><td class="r">'+(t.k?n0(t.k):"–")+'</td><td class="small">'+(tr.join(", ")||"–")+'</td><td class="r">'+(num(x.w)!==null?n1(num(x.w)):"–")+'</td></tr>';});
+      '<td class="r">'+(active(x)?dc+'/'+active(x):'Fast')+'</td><td class="r">'+(t.k?n0(t.k):"–")+'</td><td class="small">'+(tr.join(", ")||"–")+'</td><td class="r">'+(num(x.w)!==null?n1(num(x.w)):"–")+'</td></tr>';});
   h+='</tbody></table></div><p class="small muted">Tap a day to open it.</p></div>';
   app.innerHTML=h;
 }
@@ -446,7 +495,7 @@ function renderProgress(){
     ws.slice(-10).reverse().forEach(function(e){h+='<tr><td><button type="button" class="dayb" data-a="goto" data-v="'+e.d+'">'+fmtDate(e.d)+'</button></td><td class="r">'+n1(e.w)+'</td><td class="r">'+n1(trendAt(e.d,ws))+'</td><td class="r">'+n1(target(e.d))+'</td></tr>';});
     h+='</tbody></table></div></div>';
   }
-  h+='<div class="card"><h2>Adjustment rules</h2><p class="small"><strong>Carb swap for running.</strong> If ~242 g protein feels higher than needed, drop one Whey / Coco Cream on a training day and add 80 g dry rice or oats. Use the Swap menu on that meal.</p><p class="small"><strong>Plateau.</strong> If your trend stalls for 14 days or more, cut 10–15 g of cooking oil or avocado a day.</p></div>';
+  h+='<div class="card"><h2>Adjustment rules</h2><p class="small"><strong>Carb swap for running.</strong> If ~242 g protein feels higher than needed, drop one Whey / Coco Cream on a training day and add 80 g dry rice or oats. Use the Swap menu on that meal.</p><p class="small"><strong>Fasting and OMAD (optional, not in the guide).</strong> One 24 h or 36 h fast a week, or an OMAD day, set per day under Eating pattern. They cut calories below the plan, so expect the trend to run ahead of the target line.</p><p class="small"><strong>Plateau.</strong> If your trend stalls for 14 days or more, cut 10–15 g of cooking oil or avocado a day.</p></div>';
   h+='<div class="card"><h2>Storage and backup</h2><div class="tags"><span class="tag">'+(Store.mode()==="idb"?"IndexedDB":"localStorage (fallback)")+'</span><span class="tag">Home Screen: '+(standalone?"yes":"no")+'</span><span class="tag">Protected: '+(persisted===true?"yes":persisted===false?"no":"unknown")+'</span></div>'+
     '<p class="small muted">Data stays on this device. Copy this text into Notes now and then; it restores everything.</p>'+
     '<textarea id="backup" aria-label="Backup data" spellcheck="false">'+esc(JSON.stringify(S))+'</textarea>'+
@@ -481,6 +530,17 @@ document.addEventListener("click",function(ev){
   else if(a==="week"){cur=addDays(cur,parseInt(v,10));render();}
   else if(a==="goto"){cur=v;view="today";render();window.scrollTo(0,0);}
   else if(a==="meal"){edit(cur,function(d){d.meals[i].d=!d.meals[i].d;});render();}
+  else if(a==="mode"){if(MODES[v]){edit(cur,function(d){d.mode=v;d.meals.forEach(function(m,k){m.s=MODES[v].skip.indexOf(k)>=0;if(m.s)m.d=false;});if(!MODES[v].goal)d.fd=false;});render();}}
+  else if(a==="skip"){edit(cur,function(d){var m=d.meals[i];m.s=!m.s;if(m.s)m.d=false;});render();}
+  else if(a==="fstart"){S.fast={start:Date.now(),goal:parseInt(v,10)||24};save();render();}
+  else if(a==="fend"){
+    if(S.fast){
+      var el=(Date.now()-S.fast.start)/3600000,goal=S.fast.goal,d0=iso(new Date(S.fast.start)),d1=today(),dd;
+      for(dd=d0;dd<=d1;dd=addDays(dd,1)){if(S.days[dd]&&MODES[modeOf(S.days[dd])].goal){S.days[dd].fh=Math.round(el*10)/10;if(el>=goal)S.days[dd].fd=true;}}
+      flash="Fast ended after "+fmtH(el)+(el>=goal?". Goal reached.":", short of "+goal+" h.");
+      S.fast=null;save();render();window.scrollTo(0,0);
+    }
+  }
   else if(a==="tog"){edit(cur,function(d){d[v]=!d[v];});render();}
   else if(a==="xadd"){
     var g=function(id){var e=document.getElementById(id);return e?e.value.trim():"";};
@@ -491,7 +551,7 @@ document.addEventListener("click",function(ev){
   }
   else if(a==="xdel"){edit(cur,function(d){d.x.splice(i,1);});render();}
   else if(a==="ask"){ask=v||"";render();}
-  else if(a==="reset-yes"){S={days:{}};save();ask="";flash="All data erased.";render();window.scrollTo(0,0);}
+  else if(a==="reset-yes"){S={days:{},fast:null};save();ask="";flash="All data erased.";render();window.scrollTo(0,0);}
   else if(a==="copy"){
     var ta=document.getElementById("backup"),done=function(ok){b.textContent=ok?"Copied":"Select the text and copy it";};
     try{navigator.clipboard.writeText(ta.value).then(function(){done(true);},function(){ta.focus();ta.select();done(false);});}
@@ -506,6 +566,7 @@ document.addEventListener("click",function(ev){
 document.addEventListener("change",function(ev){
   var t=ev.target;if(!t||!t.getAttribute)return;
   if(t.getAttribute("data-a")==="swap"){var i=parseInt(t.getAttribute("data-i"),10),v=t.value;if(R[v]){edit(cur,function(d){d.meals[i].r=v;});render();}}
+  else if(t.getAttribute("data-a")==="fstartset"){var ts=new Date(t.value).getTime();if(S.fast&&isFinite(ts)&&ts<=Date.now()){S.fast.start=ts;save();}render();}
   else if(t.getAttribute("data-f"))render();
 });
 document.addEventListener("input",function(ev){
@@ -524,6 +585,7 @@ document.addEventListener("pointerdown",readout);
 document.addEventListener("pointermove",readout);
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&view==="today"){var a=document.activeElement;if(!a||a.tagName!=="INPUT")render();}});
 
+setInterval(function(){var b=document.getElementById("fastbox"),a=document.activeElement;if(b&&S.fast&&!(a&&a.id==="f-start"))b.innerHTML=fastHTML(b.getAttribute("data-m"));},30000);
 load().then(function(){render();return ensurePersist();}).then(function(p){persisted=p;if(view==="progress")render();});
 })();
 </script>
