@@ -1,0 +1,136 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101112"><meta name="apple-mobile-web-app-capable" content="yes"><title>Tempo PPL</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="icon" href="./icon.png">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:980px;background:#101112;color:#fafaf7;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif;--l:#c1fa58;--m:#acaeb3;--b:#292b2e;padding:env(safe-area-inset-top) 18px calc(38px + env(safe-area-inset-bottom));color-scheme:dark}button,input,select{font:inherit;color:inherit;background:var(--b);border:0;border-radius:13px;padding:12px;min-height:44px;min-width:0}button{cursor:pointer;font-weight:600;touch-action:manipulation}button:active{opacity:.7}header,.flex,nav,.row,.title{display:flex;align-items:center;gap:10px}header{height:84px}header strong{flex:1;font:bold italic 27px Arial;letter-spacing:-1.6px}header img{width:34px;border-radius:10px}header button{background:transparent;padding:9px}svg{vertical-align:middle}nav{background:#1d1e20;padding:5px;border-radius:17px;margin-bottom:16px}nav button{flex:1;background:transparent;color:var(--m)}.sel,.cta{background:var(--l);color:#101112}.hero{position:relative;overflow:hidden;border-radius:24px;padding:24px;background:radial-gradient(ellipse at 86% 28%,#4b5539,transparent 58%),#232626;border:1px solid #363938}.art{position:absolute;width:55%;height:100%;right:-2%;top:0}.hero>*:not(svg){position:relative}h1{font:1000 italic clamp(52px,11vw,90px)/1 Arial;letter-spacing:-.065em;margin:8px 0}small,.tag{font-weight:bold;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--l)}p{line-height:1.5;color:#c1c4c6} .hero p{margin:0 0 22px;max-width:60%;font-size:15px}.cta{width:100%;padding:16px}.hero .cta{width:auto;padding:14px 19px;font-size:15px}.title{justify-content:space-between}h2{font-size:22px;letter-spacing:-.7px;margin:26px 0 18px}.title span,.sub,footer{font-size:14px;color:var(--m)}.row{text-align:left;width:100%;background:#1c1d1f;margin-bottom:9px;border-radius:17px;padding:10px 16px 10px 10px;gap:15px}.row b{flex:1;overflow-wrap:anywhere}.sub{display:block;font-weight:400;margin-top:6px;letter-spacing:0}.row>svg:first-child,.demo{background:#2b2d30;border-radius:11px;width:78px;height:60px}.row>svg:last-child{color:#999}.demo{width:100%;height:175px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}footer{margin:21px auto;text-align:center;line-height:1.6}dialog{border:none;border-radius:24px;background:#1c1d20;color:white;width:min(94%,465px);padding:22px;max-height:90dvh}dialog::backdrop{background:#000b;backdrop-filter:blur(5px)}dialog h2{margin:5px 0 16px;overflow-wrap:anywhere}dialog button:not(.x),dialog input,dialog select{width:100%;margin:5px 0}.x{float:right;margin-left:10px;padding:8px 14px}label{display:block;margin:10px 0;color:#ddd;font-size:14px}input,select{font-size:16px}.sets{display:grid;grid-template-columns:30px 1fr 1fr 50px;align-items:center;text-align:center;gap:7px}.sets button{font-size:20px;padding:8px}.sets input{text-align:center}.good{color:var(--l)}details{padding:16px;background:#28292c;margin:10px 0;border-radius:12px;overflow-wrap:anywhere}summary{cursor:pointer}progress{width:100%;accent-color:var(--l)}#clock{font-variant-numeric:tabular-nums;color:var(--l)}.muted{color:var(--m)}.flex>*{flex:1}button:disabled{opacity:.5}
+@media(max-width:720px){.grid{display:block}header{height:72px}.hero{padding:20px}.art{right:-6%;width:57%;top:-9%}.hero p{font-size:14px;max-width:56%}.hero .cta{width:100%}.row{gap:12px}.row>svg:first-child{width:68px;height:56px}.row b{font-size:15px}header button{font-size:0}.title span{font-size:13px}}
+</style></head>
+<body><header><img src="./icon.png" alt=""><strong>TEMPO</strong><button aria-label="Historique" onclick="guard(historyView)"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2"/></svg> Historique</button><button aria-label="Réglages" onclick="settings()"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg> Réglages</button></header><main></main><dialog id="box"></dialog>
+<script>
+const $=s=>document.querySelector(s),box=$('dialog'),days=['Push','Pull','Legs'],groups=['Pectoraux · Épaules · Triceps','Dos · Arrière d’épaule · Biceps','Quadriceps · Ischios · Fessiers']
+const names=['Développé couché','Chest press','Élévations latérales','Écartés (flyes)','Développé épaules','Extension triceps','Rowing T-bar','Pull-over à la poulie','Tirage vertical','Oiseau','Tirage horizontal','Curl biceps','Hack squat','Leg curl assis','Leg extension','RDL au belt squat','Mollets debout','Crunch']
+const tips=['Sur le banc, abaisse la barre vers la poitrine puis repousse-la.','Assis, pousse les poignées devant toi puis contrôle le retour.','Monte les haltères sur les côtés, coudes légèrement fléchis.','Vue du dessus. Rapproche les bras devant la poitrine puis ouvre-les.','Pousse les haltères vers le haut, puis redescends à hauteur des épaules.','À la poulie haute, tends les bras en gardant les coudes près du buste.','Buste incliné, tire la poignée vers le ventre.','Bras presque tendus, ramène la barre vers les cuisses.','Assis, ramène la barre vers le haut de la poitrine.','Vue du dessus. Ouvre les bras sur les côtés en gardant une légère flexion des coudes.','Ramène la poignée vers le ventre, puis laisse les bras se déplier.','Fléchis les coudes pour monter les haltères, puis redescends lentement.','Dos sur le dossier, fléchis les jambes puis repousse la plateforme.','Assis, ramène les talons sous le siège puis contrôle la remontée.','Assis, déplie les jambes contre le rouleau puis redescends.','Soulevé de terre roumain à la ceinture. Recule les hanches, genoux souples, puis redresse-toi.','Monte sur la pointe des pieds puis redescends les talons.','Allongé, rapproche les épaules du bassin puis redescends.']
+const guesses=[9,10,16,17],target=i=>[0,1,4,6,8,10,12,15].includes(i)?'8–10':'12–15'
+function art(){
+let a='<svg class="art" viewBox="0 0 350 240" aria-hidden="true"><defs>'
+for(let [id,colors] of Object.entries({rim:['a4a99e','363937','121412','52574e','141614','070808','484e42'],face:['62675c','262925','0d0f0d'],bar:['222','eee','555','bbb','333','111'],green:['eeffb0','b3f34c','5d8424']}))a+='<linearGradient id="'+id+'" x2="0" y2="1">'+colors.map((c,i)=>'<stop offset="'+i/(colors.length-1)+'" stop-color="#'+c+'"/>').join('')+'</linearGradient>'
+a+='</defs><g transform="translate(175 120) rotate(-27)">'
+for(let x=-250;x<260;x+=14)a+='<path d="M'+x+' -170l-180 340" stroke="#c1fa58" opacity=".12"/>'
+function disc(x,w,r,c='rim',f='face'){let b=r*.54;a+='<path d="M'+x+' '+(-r)+'h'+w+'v'+2*r+'h-'+w+'a'+b+' '+r+' 0 0 1 0 -'+2*r+'" fill="url(#'+c+')"/><ellipse cx="'+(x+w)+'" rx="'+b+'" ry="'+r+'" fill="url(#'+f+')" stroke="#ffffff40"/>'}
+disc(-125,23,66);disc(-102,6,67,'green');disc(-96,24,75);disc(-72,12,40);disc(-60,130,14,'bar')
+for(let x=-42;x<50;x+=3)a+='<path d="M'+x+' -13l8 26m0 -26l-8 26" stroke="#111" opacity=".5"/>'
+disc(52,12,42);disc(64,24,78);disc(88,6,77,'green');disc(94,24,73);disc(118,5,63,'green');disc(123,1,59);disc(124,4,52,'face','rim');disc(128,2,47,'rim','face')
+return a+'<g transform="translate(131 0) scale(.57 1)" text-anchor="middle" fill="#c1fa58" font-family="Arial" font-weight="900"><text y="6" font-size="29">20</text><text y="24" font-size="13">KG</text></g></g></svg>'}
+function diagram(i,big=false){return '<svg aria-label="Mouvement schématique" class="'+(big?'demo':'mini')+'" data-id="'+i+'" viewBox="0 0 120 108"></svg>'}
+function draw(el,t){
+const i=+el.dataset.id,W='#e4e6e9',G='#bdfa59',M='#828791',D='#969da6',A=Math.sin(t*1.57),B=Math.cos(t*1.57)
+let s='',line=(p,q,w=5,c=W)=>s+='<path d="M'+p+'L'+q+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>',dot=([x,y],r=6,c=G)=>s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>',limb=(p,q,r,c=W)=>{line(p,q,7,c);line(q,r,5,c)},rig=(p,q)=>line(p,q,4,M),body=(p,q,h)=>{line(p,q,14,D);line(q,h,5);dot(h,7,W)},weight=p=>{dot(p,7);dot(p,3,'#485136')},seat=()=>{rig([34,29],[39,69]);rig([39,69],[72,69]);rig([55,69],[55,96])}
+line([12,99],[108,99],2,'#52565b')
+if(i===0||i===17){
+let y=i?87:62,p=[60,y],q=[31+7*t*(i>0),y-17*t*(i>0)]
+if(!i){rig([12,71],[70,71]);rig([22,71],[22,96]);rig([64,71],[64,96])}
+limb(p,[81,i?60:65],[94,94]);body(p,q,[q[0]-12,q[1]-5*t*(i>0)])
+if(!i){let h=[34,48-28*t];limb(q,[18+14*t,68-27*t],h);weight(h)}else limb(q,[48,76-12*t],[36,78-17*t],G)
+}else if(i===3||i===9){
+let v=i===3?t:1-t
+line([60,20],[60,91],19,M);body([60,79],[60,43],[60,28])
+for(let d of [-1,1]){let h=[60+d*(7+39*Math.cos(v*1.57)),45+32*Math.sin(v*1.57)];limb([60+d*8,43],[60+d*(30-19*v),40+19*v],h);weight(h)}
+}else if([2,4,8].includes(i)){
+let y=i===2?31:50
+if(i!==2)rig([35,80],[85,80])
+body([60,y+27],[60,y],[60,y-15])
+for(let d of [-1,1]){
+limb([60+d*4,y+27],[60+d*11,i===2?76:79],[60+d*13,95],D)
+let h=i===2?[60+d*(11+33*A),y+36*B]:[60+d*(30-12*t),y+(i===8?5:-12)-(i===8?44:27)*t]
+limb([60+d*9,y],[60+d*(i===2?10+16*A:29-13*t),i===2?y+19*B:y+5-24*t],h)
+if(i===8){line([60,2],[60,h[1]],2,M);line([60,h[1]],h,5,G)}else weight(h)}
+}else if([1,10,13,14].includes(i)){
+seat();body([45,61],[42,32],[41,19])
+let h=[56+29*t,34],k=[70,62],a=[70,94]
+if(i>=13){let v=i===13?1-t:t;a=[70+31*Math.sin(v*1.57),62+31*Math.cos(v*1.57)]}
+limb([45,61],k,a);if(i>=13){weight(a);limb([42,32],[47,51],[57,63],D)}
+else{limb([42,32],[31+33*t,48-15*t],h);if(i===10)line(h,[113,40],2,M);else rig(h,[96,94]);line([h[0],26],[h[0],42],5,G)}
+}else{
+let p=[48,56],q=[48,29],k=[54,75],a=[49,94],e=[54,47],h=[60,65],head
+if(i===12){p=[36+14*t,71-20*t];q=[p[0]-11,p[1]-24];k=[69-4*t,73-5*t];a=[70,94];rig([12,22],[41,85]);line([57,96],[95,96],5,G);e=[q[0]+15,q[1]+13];h=[q[0]+9,q[1]-2];line([q[0]-6,q[1]-4],h,6,G)}
+if(i===16){for(let b of [p,q,k,a])b[1]-=9*t;line(a,[62,95],6,G)}
+if(i===15){p=[49-14*t,55+5*t];q=[50+11*A,28+20*t];k=[54,74];line(p,[40,96],3,G);e=[q[0],q[1]+17];h=[q[0],q[1]+34]}
+if(i===6){p=[38,55];q=[61,38];e=[61-22*t,57-16*t];h=[61-5*t,76-23*t];rig([106,96],h)}
+if(i===7){q=[59,31];h=[59+38*B,31+38*A];e=[q[0]+17*B,34+17*A];line(h,[108,6],2,M)}
+if(i===5){h=[54+19*B,47+19*A];line(h,[92,6],2,M)}
+if(i===11)h=[54+19*Math.sin(.28+t*2.35),47+19*Math.cos(.28+t*2.35)]
+limb(p,k,a,D);line(a,[a[0]+10,a[1]],5,D);body(p,q,[q[0]+(q[0]-p[0])*.42,q[1]+(q[1]-p[1])*.48]);limb(q,e,h)
+if(![12,15,16].includes(i))weight(h)
+}
+el.innerHTML=s}
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+function animate(){document.querySelectorAll(box.open?'dialog svg[data-id]':'main svg[data-id]').forEach(el=>{if(!el.firstChild||(!paused&&el.getBoundingClientRect().top<innerHeight))draw(el,paused?.55:(1-Math.cos(Date.now()/570+Number(el.dataset.id)*.7))/2)})}
+setInterval(()=>{if(!document.hidden)animate()},60)
+let db,key,record,day=0,state={edits:{},log:[],runs:{},rest:90},pending=Promise.resolve()
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),nameOf=i=>state.edits[i]?.name||names[i],goal=i=>state.edits[i]?.goal||target(i),run=()=>state.runs[day],count=r=>r?.sets.flat().filter(x=>x.ok).length||0
+function popup(html){box.innerHTML='<button aria-label="Fermer" class="x" onclick="box.close()">×</button>'+html;if(!box.open)box.showModal();box.scrollTop=0;animate()}
+function render(){
+let r=run(),n=count(r)
+$('main').innerHTML='<nav>'+days.map((d,i)=>'<button class="'+(day===i?'sel':'')+'" onclick="day='+i+';render()">'+d+'</button>').join('')+'</nav><section class="hero">'+art()+'<small>Programme PPL</small><h1>'+days[day].toUpperCase()+'</h1><p>'+groups[day]+'</p><button class="cta" onclick="guard(start)">'+(r?n===18?'Terminer la séance':'Reprendre la séance':'▶  Démarrer la séance')+'</button></section><div class="title"><h2>Exercices</h2><span>'+(r?n+' / 18 séries':'6 exercices · 18 séries')+'</span></div>'+(r?'<progress value="'+n+'" max="18"></progress>':'')+'<section class="grid">'+Array.from({length:6},(_,j)=>{
+let i=day*6+j,c=r?.sets[j].filter(x=>x.ok).length
+return '<button class="row" onclick="detail('+i+')">'+(nameOf(i)===names[i]?diagram(i):'<span>＋</span>')+'<b>'+esc(nameOf(i))+'<span class="sub">'+(r?c+'/3 séries':'3 séries')+' · '+esc(goal(i))+' reps'+(guesses.includes(i)&&!state.edits[i]?' *':'')+'</span></b><svg width="16" height="22" viewBox="0 0 16 22"><path d="M5 5l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>'}).join('')+'</section>'+(r?'<button class="cta" onclick="finish()">Terminer la séance</button>':'')+'<footer>'+(day?'* Proposition pour une case masquée du tableau.<br>':'')+'Objectifs de répétitions proposés et modifiables.<br>'+(key?'Carnet déverrouillé · <button onclick="lock()">Verrouiller</button>':record?'Carnet verrouillé · <button onclick="guard(render)">Déverrouiller</button>':'Carnet local chiffré dès la première séance.')+'</footer>';animate()}
+function access(value){return new Promise((ok,no)=>{const tx=db.transaction('vault',value?'readwrite':'readonly'),st=tx.objectStore('vault'),req=value?st.put(value,'tempo'):st.get('tempo');tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error)})}
+const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n))),bytes=a=>new Uint8Array(a),enc=new TextEncoder()
+async function derive(pass,salt){let raw=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(salt),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function decode(obj,pass){let k=await derive(pass,obj.salt),data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(obj.iv)},k,bytes(obj.data));return [k,JSON.parse(new TextDecoder().decode(data))]}
+function save(){
+const plain=enc.encode(JSON.stringify(state)),k=key,salt=record.salt
+pending=pending.then(async()=>{let iv=random(12),data=Array.from(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:bytes(iv)},k,plain))),obj={salt,iv,data};await access(obj);record=obj}).catch(()=>{alert('Échec de sauvegarde locale. Vérifie le stockage disponible avant de quitter.')});return pending}
+async function lock(){await pending;location.reload()}
+let hiddenAt=0
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(key&&hiddenAt&&Date.now()-hiddenAt>300000)lock()})
+function guard(next){
+if(key)return next()
+if(!db||!crypto.subtle)return alert('Stockage indisponible. Ouvre la page dans Safari en HTTPS.')
+password(record,async(k,data,newSalt)=>{key=k;if(data)state=data;else{record={salt:newSalt};await save();navigator.storage?.persist?.().catch(()=>{})}box.close();render();next()})}
+function password(obj,cb){
+popup('<h2>'+(obj?'Déverrouiller':'Protéger mon carnet')+'</h2><p>'+(obj?'Entre le mot de passe de ton carnet local.':'Choisis un mot de passe unique de 10 caractères minimum. Sans lui, tes séances seront irrécupérables. Sur iPhone, installe d’abord Tempo sur l’écran d’accueil.')+'</p><form><input type="password" aria-label="Mot de passe" placeholder="Mot de passe" required minlength="10" autocomplete="'+(obj?'current':'new')+'-password">'+(obj?'':'<input type="password" aria-label="Confirmation" placeholder="Confirmer le mot de passe" required autocomplete="new-password">')+'<p id="err"></p><button class="cta">'+(obj?'Déverrouiller':'Créer mon carnet')+'</button></form>')
+let f=$('form');f.onsubmit=async e=>{e.preventDefault();let p=f[0].value;if(!obj&&p!==f[1].value)return $('#err').textContent='Les mots de passe diffèrent.'
+f.querySelector('button').disabled=true
+let k,data,salt
+try{if(obj)[k,data]=await decode(obj,p);else{salt=random(16);k=await derive(p,salt)}}
+catch{f.querySelector('button').disabled=false;return f.querySelector('p').textContent='Mot de passe incorrect ou fichier illisible.'}
+if(box.open&&f.isConnected)cb(k,data,salt)}}
+
+function start(){
+if(!run()){let prev=state.log.find(r=>r.day===day)
+state.runs[day]={day,time:Date.now(),sets:Array.from({length:6},(_,j)=>Array.from({length:3},(_,k)=>{let old=prev?.names[j]===nameOf(day*6+j)&&prev.sets[j][k];return {kg:old?.ok?old.kg:'',reps:old?.ok?old.reps:'',ok:false}}))};save();render()}
+let j=run().sets.findIndex(a=>a.some(x=>!x.ok));if(j<0)finish();else detail(day*6+j)}
+function detail(i){
+let r=run(),j=i%6,prev=state.log.find(x=>x.day===day&&x.names[j]===nameOf(i)&&x.sets[j].some(y=>y.ok))
+popup('<small>'+days[day]+' · '+(j+1)+' / 6</small><h2>'+esc(nameOf(i))+'</h2>'+(nameOf(i)===names[i]?diagram(i,true)+'<p>'+tips[i]+'</p>':'')+'<b>3 séries · '+esc(goal(i))+' reps</b>'+(prev?'<p class="sub">Dernière fois · '+summary(prev.sets[j])+'</p>':'')+(r?'<p id="clock"></p><div class="sets"><span>#</span><span>kg</span><span>Reps</span><span>Fait</span>'+r.sets[j].map((x,k)=>'<b>'+(k+1)+'</b>'+['kg','reps'].map(f=>'<input type="text" inputmode="'+(f==='kg'?'decimal':'numeric')+'" aria-label="'+f+' série '+(k+1)+'" maxlength="7" placeholder="'+(f==='kg'?'0':'–')+'" value="'+esc(x[f])+'" '+(x.ok?'disabled':'')+' oninput="entry('+j+','+k+',this)">').join('')+'<button aria-label="Valider série '+(k+1)+'" class="'+(x.ok?'sel':'')+'" onclick="checkSet('+i+','+k+')">✓</button>').join('')+'</div><p></p><button class="cta" onclick="'+(count(r)===18?'finish()':j===5?'box.close()':'detail('+(i+1)+')')+'">'+(count(r)===18?'Terminer la séance':j===5?'Voir la séance':'Exercice suivant')+'</button>':'<button class="cta" onclick="guard(()=>{start();detail('+i+')})">Démarrer la séance</button><button onclick="guard(()=>edit('+i+'))">Modifier l’exercice</button>')+(nameOf(i)===names[i]?'<button onclick="paused=!paused;this.textContent=paused?\'Lire l’animation\':\'Pause animation\'">'+(paused?'Lire l’animation':'Pause animation')+'</button>':''));tick()}
+function edit(i){
+popup('<h2>Modifier l’exercice</h2><label>Nom<input id="ex" maxlength="60" value="'+esc(nameOf(i))+'"></label><label>Répétitions par série<input id="goal" maxlength="12" value="'+esc(goal(i))+'"></label><p>Un mouvement personnalisé masque le schéma d’origine.</p><button class="cta" id="apply">Enregistrer</button><button id="reset">Rétablir l’original</button>')
+function done(){save();render();detail(i)}
+$('#apply').onclick=()=>{let name=$('#ex').value.trim(),g=$('#goal').value.trim();if(!name||!g)return alert('Renseigne les deux champs.');state.edits[i]={name,goal:g};done()}
+$('#reset').onclick=()=>{delete state.edits[i];done()}}
+function entry(j,k,el){run().sets[j][k][el.getAttribute('aria-label').split(' ')[0]]=el.value;save()}
+function checkSet(i,k){
+let x=run().sets[i%6][k]
+if(!x.ok){let kg=x.kg.trim().replace(',','.')||'0';if(!/^\d+(\.\d+)?$/.test(kg)||!/^\d+$/.test(x.reps)||+x.reps<1)return alert('Saisis les répétitions et une charge valide. Laisse la charge vide pour le poids du corps.')
+x.kg=kg;run().until=Date.now()+state.rest*1000}
+x.ok=!x.ok;save();render();detail(i)}
+function tick(){let c=$('#clock');if(!c||!run())return;let s=Math.ceil((run().until-Date.now())/1000);c.innerHTML=s>0?'Repos · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' <button style="width:auto" onclick="run().until=0;save();tick()">Passer</button>':'Repos prévu · '+state.rest+' s'}
+setInterval(tick,1000)
+function finish(){let r=run(),n=count(r)
+popup('<h2>Fin de séance</h2><p>'+days[day]+' · '+n+' séries validées sur 18. '+(n?'Seules les séries cochées compteront dans l’historique.':'Aucune série à enregistrer.')+'</p><button class="cta" id="end">'+(n?'Enregistrer la séance':'Fermer la séance vide')+'</button><button onclick="box.close()">Continuer</button>')
+$('#end').onclick=()=>{if(n){r.names=r.sets.map((_,j)=>nameOf(day*6+j));state.log.unshift(r)}delete state.runs[day];save();box.close();if(n)day=(day+1)%3;render();if(n)historyView()}}
+function summary(a){return a.filter(x=>x.ok).map(x=>esc(x.kg)+' kg × '+esc(x.reps)).join(' · ')}
+function historyView(){popup('<h2>Historique</h2>'+(state.log.map(r=>'<details><summary>'+esc(days[r.day])+' · '+new Date(r.time).toLocaleDateString('fr-FR')+' · '+count(r)+' séries</summary>'+r.sets.map((a,j)=>summary(a)?'<p>'+esc(r.names[j])+'<br>'+summary(a)+'</p>':'').join('')+'</details>').join('')||'<p>Tes séances terminées apparaîtront ici.</p>'))}
+function settings(){popup('<h2>Réglages</h2><button onclick="guard(rest)">Repos entre les séries · '+state.rest+' s</button><button onclick="paused=!paused;settings()">Animations · '+(paused?'en pause':'actives')+'</button><p>Les données restent sur cet appareil dans IndexedDB, chiffrées avec ton mot de passe. Verrouillage après 5 minutes en arrière-plan. Exporte régulièrement une copie avant d’effacer les données du site.</p>'+(key?'<button onclick="lock()">Verrouiller</button>':'<button onclick="guard(settings)">'+(record?'Déverrouiller':'Créer mon carnet')+'</button>')+'<button onclick="guard(backup)">Exporter une copie chiffrée</button><button onclick="if(record)guard(restore);else restore()">Importer une copie</button><p>Installation iPhone · Dans Safari, touche Partager puis Sur l’écran d’accueil et active Ouvrir comme app web.</p>')}
+function rest(){popup('<h2>Repos</h2><label>Secondes<input id="sec" type="number" min="0" max="900" value="'+state.rest+'"></label><button class="cta" id="set">Enregistrer</button>');$('#set').onclick=()=>{let s=$('#sec').valueAsNumber;if(!(Number.isInteger(s)&&s>=0&&s<=900))return alert('Choisis de 0 à 900 secondes.');state.rest=s;save();settings()}}
+async function backup(){await pending;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));a.download='tempo-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function restore(){popup('<h2>Importer</h2><p>Choisis un export Tempo. Il remplacera le carnet actuel après confirmation.</p><input type="file" accept=".json,application/json">')
+$('dialog input').onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(!obj.data||!obj.salt||!obj.iv)throw Error()
+password(obj,async(k,d)=>{if(!Object.keys(d.runs||{}).every(k=>['0','1','2'].includes(k))||!Array.isArray(d.log)||!d.runs||!d.edits||!Number.isInteger(d.rest))return alert('Copie incompatible.')
+if(confirm('Remplacer tout le carnet local par cette copie ?')){await pending;await access(obj);location.reload()}})}catch{alert('Copie non reconnue.')}}}
+render()
+let request=indexedDB.open('tempo-ppl-v1',1)
+request.onupgradeneeded=()=>request.result.createObjectStore('vault')
+request.onsuccess=async()=>{db=request.result;record=await access();render();if(record)guard(()=>{day=Number(Object.keys(state.runs)[0]??((state.log[0]?.day??2)+1)%3);render()})}
+request.onerror=()=>alert('IndexedDB indisponible sur cet appareil.')
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+</script></body></html>
