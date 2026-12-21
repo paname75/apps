@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f141c">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Suivi Muscu 5 jours</title>
+<title>Suivi Muscu · Haut / Bas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -150,7 +150,8 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1.5px solid var(-
 "use strict";
 
 /* ---------- Programme ---------- */
-var P=[
+// Ancien programme réservé aux séances en cours et à l’historique.
+var legacy=[
  {id:"s1",name:"Jambes",sub:"Quadriceps",dur:"1h15",ex:[
   {id:"squat",n:"Squat barre",sets:4,reps:"4-6",rpe:"8",rest:180,main:true,cue:"Descends en arrière et vers le bas, genoux poussés vers l'extérieur."},
   {id:"incline",n:"Développé incliné haltères 45°",b2:"Développé haltères incliné 15°",sets:3,reps:"8-10",rpe:"8",rest:120,cue:"Concentre-toi sur le haut des pectoraux."},
@@ -199,15 +200,8 @@ var P=[
  ]}
 ];
 
-function blockOf(w){return w<=4?"Bloc 1":w<=8?"Bloc 2":"Décharge";}
-function weekNote(w){
-  if(w<=2)return "RPE 7 sur le mouvement principal, 6-7 ailleurs";
-  if(w===3)return "RPE des tableaux";
-  if(w===4)return "RPE des tableaux, 9 sur la dernière série";
-  if(w<=8)return "Série lourde puis 2 séries allégées, variantes";
-  return "2 séries par exercice, RPE 6";
-}
-function plan(ex,w){
+function legacyPlan(ex,w){
+
   var b2=w>=5&&w<=8, d=w===9;
   var p={key:ex.id,name:ex.n,sets:ex.sets,reps:ex.reps,rpe:ex.rpe,rest:ex.rest,cue:ex.cue,main:!!ex.main};
   if(b2&&ex.b2){p.name=ex.b2;p.key=ex.id+"_b2";}
@@ -218,12 +212,92 @@ function plan(ex,w){
   }else if(d){p.sets=Math.min(ex.sets,2);p.rpe="6";if(ex.main)p.cue="Décharge : retire 10 à 15 % de ta charge habituelle.";}
   return p;
 }
+function lift(id,n,sets,reps,rest,cue){
+  return {id,n,sets,reps,rest,cue:cue||"Ajuste la charge selon les répétitions en réserve."};
+}
+function incline(sets){
+  return lift("incline-db","Développé incliné haltères",sets,"8–12",120,"28–30 kg par main");
+}
+function activity(id,name,sub,dur,steps){
+  return {id,name,sub,dur,activity:true,ex:steps.map(function(step,i){
+    return {id:id+i,n:step[0],cue:step[1],seconds:step[2],sets:1};
+  })};
+}
+var run=activity("run","Samedi · Course","A · Endurance facile","45 min",[
+  ["Échauffement","5 min très faciles",300],["Course continue","35 min à allure confortable",2100],["Retour au calme","5 min de marche",300]
+]);
+var rope=activity("rope","Samedi · Corde","B · 3 tours de 6 intervalles","36 min",[
+  ["Échauffement","5 min faciles",300],
+  ...[1,2,3].map(i=>["Tour "+i,"6 × (60 s de corde + 15 s de pause). Effort contrôlé."+(i<3?" Puis 2 min entre les tours.":""),450]),
+  ["Retour au calme","5 min faciles",300]
+]);
+var P=[
+ {id:"upperA",name:"Lundi · Haut A",sub:"Force et pectoraux",dur:"70 min",ex:[
+  lift("couche","Développé couché barre",4,"5–8",180,"90–95 kg"),
+  lift("strict","Tractions strictes",4,"6–8",120,"Poids du corps · Note uniquement le lest."),
+  incline(3),
+  lift("row-bar","Rowing barre",3,"8–12",120,"70–80 kg"),
+  lift("lat-halteres","Élévations latérales haltères",3,"12–20",60,"8–12 kg par main"),
+  lift("pushdown","Extension triceps à la corde",3,"10–15",60)
+ ]},
+ {id:"lowerA",name:"Mardi · Bas A",sub:"Force et quadriceps",dur:"70 min",ex:[
+  lift("squat","Squat barre",4,"5–8",180,"105–115 kg"),
+  lift("rdl","Soulevé de terre roumain",3,"6–10",120,"90–105 kg"),
+  lift("fentes","Fentes marchées haltères",3,"10 / jambe",90,"18–22 kg par main"),
+  lift("legcurl-all","Leg curl allongé",3,"10–15",90),
+  lift("calf","Mollets debout",3,"12–20",60),
+  lift("releve-jambes","Relevé de jambes suspendu",3,"10–15",60,"Poids du corps")
+ ]},
+ activity("aerobic","Mercredi · Cardio","Course ou vélo et mobilité","45–55 min",[
+  ["Échauffement","5 min faciles",300],["Course ou vélo","30–35 min à une allure qui permet de parler",1800],
+  ["Retour au calme","5 min faciles",300],["Mobilité","5–10 min sans forcer",300]
+ ]),
+ {id:"upperB",name:"Jeudi · Haut B",sub:"Hypertrophie et dos",dur:"75 min",ex:[
+  incline(4),lift("row-supported","Rowing poitrine en appui",4,"8–12",120),
+  lift("press-db","Développé épaules haltères",3,"8–12",120,"20–24 kg par main"),
+  lift("neutral","Tirage vertical prise neutre",3,"10–12",90),
+  lift("fly","Écartés à la poulie",2,"12–15",75),
+  lift("rear","Oiseau",3,"15–20",60),
+  lift("curl-db","Curl haltères",3,"10–15",75,"16 kg par main"),
+  lift("overhead","Extension triceps au-dessus de la tête",3,"10–15",75)
+ ]},
+ {id:"lowerB",name:"Vendredi · Bas B",sub:"Chaîne postérieure et hypertrophie",dur:"65 min",ex:[
+  lift("sdt","Soulevé de terre",2,"4–6",180,"125–135 kg · Conventionnel"),
+  lift("presse","Presse à cuisses",3,"10–15",120),
+  lift("bulgarian","Fentes bulgares",3,"8–12 / jambe",120,"16–22 kg par main"),
+  lift("legcurl-assis","Leg curl assis",3,"10–15",75),
+  lift("legext","Leg extension",2,"12–15",75),
+  lift("calf-seated","Mollets assis",3,"15–20",60),
+  lift("crunch","Crunch poulie haute",3,"12–20",60)
+ ]},
+ run,
+ activity("recover","Dimanche · Récupération","Marche et mobilité","55–60 min",[
+  ["Marche","45 min tranquilles",2700],["Mobilité","10–15 min douces · Pas de musculation. Vise 8 h de sommeil.",600]
+ ])
+];
+function blockOf(w){
+  return ["","Repères","Répétitions","Charge","Consolidation",S.light?"Décharge":"Maintien"][w];
+}
+function effort(w,light){return w===1?"2–3":w===5&&light?"3":w===2||w===5?"2":"1–2";}
+function weekNote(w){
+  return ["","Établis tes charges de départ.","Ajoute des répétitions.","Augmente la charge si tu atteins le haut de la plage sur toutes les séries.","Stabilise tes performances.","Réduis les séries de 30 à 40 % si tu es fatigué."][w];
+}
+function plan(ex,w,current){
+  if(ex.rpe)return legacyPlan(ex,w);
+  var light=w===5&&(current?S.cur.light:S.light);
+  return {...ex,key:ex.id,name:ex.n,sets:light&&!ex.seconds?Math.round(ex.sets*0.65):ex.sets,rir:effort(w,light)};
+}
+function daily(s){
+  return s.activity?"2 350 kcal · "+(s===P[6]?"8 000–10 000":"10 000")+" pas":"2 600 kcal · 8 000 pas";
+}
+function saturday(){return S.ropeWeek?rope:run;}
+function schedule(){return P.map((s,i)=>i===5?saturday():s);}
 var NAMES={};
-P.forEach(function(s){s.ex.forEach(function(e){NAMES[e.id]=e.n;if(e.b2)NAMES[e.id+"_b2"]=e.b2;});});
+legacy.concat(P).forEach(function(s){s.ex.forEach(function(e){NAMES[e.id]=e.n;if(e.b2)NAMES[e.id+"_b2"]=e.b2;});});
 
 /* ---------- État et stockage ---------- */
 var KEY="suivi-muscu-5j-v1";
-var S={week:1,log:{},hist:[],cur:null,timer:null};
+var S={cycle:2,week:1,light:false,ropeWeek:false,log:{},hist:[],cur:null,timer:null};
 var storeOK=true, view="home", flash="", ask="";
 /* Stockage asynchrone : IndexedDB d'abord, localStorage en secours. */
 var Store=(function(){
@@ -293,10 +367,10 @@ function load(){
   }).catch(function(){storeOK=false;});
 }
 function norm(o){
-  return {week:Math.min(9,Math.max(1,parseInt(o.week,10)||1)),
+  return {cycle:2,week:o.cycle===2?Math.min(5,Math.max(1,parseInt(o.week,10)||1)):1,light:!!o.light,ropeWeek:!!o.ropeWeek,
     log:(o.log&&typeof o.log==="object")?o.log:{},
     hist:Array.isArray(o.hist)?o.hist:[],
-    cur:(o.cur&&o.cur.sid&&o.cur.sets)?o.cur:null,
+    cur:(o.cur&&sess(o.cur.sid)&&o.cur.sets)?o.cur:null,
     timer:(o.timer&&o.timer.end)?o.timer:null};
 }
 var saveQ=Promise.resolve();
@@ -312,7 +386,7 @@ function fmtT(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=se
 function fmtDur(ms){var m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+"h"+(m%60<10?"0":"")+(m%60);}
 function fmtDate(t){try{return new Date(t).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});}catch(e){return "";}}
 function fmtKg(n){return (Math.round(n*100)/100).toString().replace(".",",");}
-function sess(id){for(var i=0;i<P.length;i++)if(P[i].id===id)return P[i];return null;}
+function sess(id){return P.concat(rope,legacy).find(s=>s.id===id);}
 function lastOf(key){var a=S.log[key];return a&&a.length?a[a.length-1]:null;}
 function bestOf(key){
   var a=S.log[key]||[],b=null;
@@ -326,11 +400,6 @@ function hint(key,i){
   var l=lastOf(key);
   if(l&&l.sets.length){var x=l.sets[Math.min(i,l.sets.length-1)];return {w:x.w?fmtKg(x.w):"",r:String(x.r)};}
   return null;
-}
-function nextSession(){
-  if(!S.hist.length)return "s1";
-  var i=P.map(function(s){return s.id;}).indexOf(S.hist[0].sid);
-  return P[(i+1)%P.length].id;
 }
 function lastDone(sid){for(var i=0;i<S.hist.length;i++)if(S.hist[i].sid===sid)return S.hist[i];return null;}
 
@@ -364,11 +433,20 @@ function tick(){
   var top=document.getElementById("elapsed");
   if(top&&S.cur)top.textContent=fmtDur(Date.now()-S.cur.start);
   if(!S.timer){elT.className="";document.body.classList.remove("has-timer");return;}
+  var t=S.timer,changed=false;
+  while(t.end<=Date.now()&&t.interval<11){
+    t.interval++;
+    t.total=t.interval%2?15:60;
+    t.end+=1000*t.total;
+    t.label="Tour "+t.round+(t.interval%2?" · Pause ":" · Corde ")+(1+Math.floor(t.interval/2))+"/6";
+    changed=true;
+  }
+  if(changed){save();if(t.end>Date.now())schedBeep();}
   var rem=(S.timer.end-Date.now())/1000;
   document.body.classList.add("has-timer");
   if(rem<=0){
     if(rem<-30){stopTimer();return;}
-    elT.className="on end";elTime.textContent="GO";elLab.textContent="Repos terminé · "+S.timer.label;elBar.style.width="100%";
+    elT.className="on end";elTime.textContent="GO";elLab.textContent="Terminé · "+S.timer.label;elBar.style.width="100%";
     document.getElementById("t-minus").style.display="none";document.getElementById("t-plus").style.display="none";
     document.getElementById("t-stop").textContent="OK";
   }else{
@@ -392,29 +470,40 @@ function renderHome(){
   if(!storeOK)h+='<p class="note warn">Le stockage local est indisponible ici. Tes saisies seront perdues à la fermeture de la page.</p>';
   else if(!standalone&&persisted===false)h+='<p class="small muted">Pour protéger tes données sur iPhone, ouvre cette page dans Safari puis Partager, Sur l\'écran d\'accueil.</p>';
   if(S.cur){var cs=sess(S.cur.sid);
-    h+='<div class="card"><div class="row between wrap"><div><span class="pill">En cours</span><h3 style="margin-top:6px">Séance '+(P.indexOf(cs)+1)+' · '+esc(cs.name)+'</h3></div>'+
+    h+='<div class="card"><div class="row between wrap"><div><span class="pill">En cours</span><h3 style="margin-top:6px">'+esc(cs.name)+'</h3></div>'+
        '<button type="button" class="btn" data-a="resume">Reprendre</button></div></div>';}
   h+='<div class="card week"><button type="button" class="step" data-a="week" data-v="-1" aria-label="Semaine précédente"'+(S.week<=1?" disabled":"")+'>‹</button>'+
-     '<div style="text-align:center"><div class="big">Semaine '+S.week+' <span class="muted">/ 9</span></div><div class="small muted">'+blockOf(S.week)+' · '+weekNote(S.week)+'</div></div>'+
-     '<button type="button" class="step" data-a="week" data-v="1" aria-label="Semaine suivante"'+(S.week>=9?" disabled":"")+'>›</button></div>';
-  var nx=nextSession();
-  P.forEach(function(s,i){
+     '<div style="text-align:center"><div class="big">Semaine '+S.week+' <span class="muted">/ 5</span></div><div class="small muted">'+blockOf(S.week)+' · RIR '+effort(S.week,S.light)+'</div></div>'+
+     '<button type="button" class="step" data-a="week" data-v="1" aria-label="Semaine suivante">'+(S.week===5?'↻':'›')+'</button></div>';
+  h+='<div class="card"><p class="small">'+weekNote(S.week)+' <span class="muted">RIR 2 = deux répétitions en réserve. Charges et calories indicatives.</span></p>';
+  if(S.week===5)h+='<button class="chip" data-a="light" aria-pressed="'+S.light+'">'+(S.light?'Décharge active · Revenir au volume normal':'Activer la décharge')+'</button>';
+  h+='</div>';
+  var today=(new Date().getDay()+6)%7;
+  schedule().forEach(function(s,i){
     var total=0;s.ex.forEach(function(e){total+=plan(e,S.week).sets;});
     var ld=lastDone(s.id);
     h+='<button type="button" class="card sess" data-a="start" data-v="'+s.id+'">'+
        '<span class="n">'+(i+1)+'</span><span class="body">'+
-       '<span class="row wrap" style="gap:8px"><h3>'+esc(s.name)+'</h3>'+(s.id===nx&&!S.cur?'<span class="pill">Suivante</span>':'')+'</span>'+
-       '<span class="small muted">'+esc(s.sub)+' · '+total+' séries · '+(S.week===9?"allégée":"env. "+s.dur)+'</span>'+
+       '<span class="row wrap" style="gap:8px"><h3>'+esc(s.name)+'</h3>'+(i===today?'<span class="pill">Aujourd’hui</span>':'')+'</span>'+
+       '<span class="small muted">'+esc(s.sub)+(s.activity?'':' · '+total+' séries')+' · '+(S.week===5&&S.light&&!s.activity?"allégée":s.dur)+'</span><span class="small muted">'+daily(s)+'</span>'+
        '<span class="small muted">'+(ld?"Faite "+fmtDate(ld.t)+" en "+fmtDur(ld.dur):"Pas encore faite")+'</span>'+
        '</span><span class="go" aria-hidden="true">›</span></button>';
+    if(i===5)h+='<button class="chip" data-a="swap">Samedi · Passer à '+(S.ropeWeek?'la course':'la corde')+'</button>';
   });
   app.innerHTML=h;
 }
 function exCard(s,idx){
-  var p=plan(s.ex[idx],S.cur.week),rows=S.cur.sets[p.key]||[];
+  var p=plan(s.ex[idx],S.cur.week,true),rows=S.cur.sets[p.key]||[];
+  if(s.activity){
+    var done=rows[0].d, round=s===rope&&idx>=1&&idx<=3;
+    return '<div class="ex-head"><h3>'+esc(p.name)+'</h3></div><p class="cue">'+esc(p.cue)+'</p>'+
+      '<div class="row between"><button class="chip" data-a="phase" data-x="'+idx+'">▶ '+fmtT(p.seconds)+'</button>'+
+      '<button class="btn ghost" data-a="phase-done" data-x="'+idx+'" aria-pressed="'+done+'">'+(done?'✓ Fait · Annuler':'Valider')+'</button></div>'+
+      (round&&idx<3?'<button class="link" data-a="free" data-v="120">Repos entre les tours · 2 min</button>':'');
+  }
   var l=lastOf(p.key),b=bestOf(p.key);
   var h='<div class="ex-head"><span class="i">'+(idx+1)+'</span><h3>'+esc(p.name)+'</h3></div>'+
-    '<div class="target"><span class="tag">'+p.sets+' × '+esc(p.reps)+'</span><span class="tag">RPE '+esc(p.rpe)+'</span><span class="tag">'+(p.rest?"Repos "+fmtT(p.rest):"Sans repos")+'</span></div>'+
+    '<div class="target"><span class="tag">'+p.sets+' × '+esc(p.reps)+'</span><span class="tag">'+(p.rir?'RIR '+p.rir:'RPE '+esc(p.rpe))+'</span><span class="tag">'+(p.rest?"Repos "+fmtT(p.rest):"Sans repos")+'</span></div>'+
     '<p class="cue">'+esc(p.cue)+'</p>';
   if(l)h+='<p class="small"><span class="muted">Dernière fois, '+fmtDate(l.t)+' :</span> '+l.sets.map(setTxt).join(" · ")+(b?' <span class="muted">· Record '+setTxt(b)+'</span>':'')+'</p>';
   h+='<div class="sets">';
@@ -434,19 +523,21 @@ function counts(){
 }
 function renderProg(){
   var c=counts(),e=document.getElementById("prog");
-  if(e)e.innerHTML='<div class="row between small"><span class="muted"><span class="num">'+c.d+' / '+c.t+'</span> séries validées</span><span class="muted">Durée <span class="num" id="elapsed">'+fmtDur(Date.now()-S.cur.start)+'</span></span></div><div class="prog"><i style="width:'+(c.t?100*c.d/c.t:0)+'%"></i></div>';
+  if(e)e.innerHTML='<div class="row between small"><span class="muted"><span class="num">'+c.d+' / '+c.t+'</span> '+(sess(S.cur.sid).activity?'étapes':'séries')+' validées</span><span class="muted">Durée <span class="num" id="elapsed">'+fmtDur(Date.now()-S.cur.start)+'</span></span></div><div class="prog"><i style="width:'+(c.t?100*c.d/c.t:0)+'%"></i></div>';
 }
 function renderSession(){
   var s=sess(S.cur.sid);
   var h='<div class="bar"><div class="row between"><button type="button" class="link" data-a="view" data-v="home">‹ Séances</button>'+
-    '<span class="small muted">Semaine '+S.cur.week+' · '+blockOf(S.cur.week)+'</span></div>'+
-    '<h2>Séance '+(P.indexOf(s)+1)+' · '+esc(s.name)+'</h2><div id="prog"></div></div>';
-  h+='<div class="card quick"><span class="small muted">Chrono libre</span>'+
+    '<span class="small muted">Semaine '+S.cur.week+(s.activity?'':' · '+(legacy.includes(s)?"Ancien programme":"RIR "+effort(S.cur.week,S.cur.light)))+'</span></div>'+
+    '<h2>'+esc(s.name)+'</h2><div id="prog"></div></div>';
+  if(!legacy.includes(s))h+='<p class="small muted">'+daily(s)+(s.activity?' · Valide chaque étape après l’effort.':' · Haltères en kg par main, répétitions par côté.')+'</p>';
+  if(s.id==="upperB")h+='<p class="small">Supersets possibles en fin de séance · exercices 5 + 6, puis 7 + 8.</p>';
+  if(!s.activity)h+='<div class="card quick"><span class="small muted">Chrono libre</span>'+
     [60,90,120,180].map(function(v){return '<button type="button" class="chip num" data-a="free" data-v="'+v+'">'+fmtT(v)+'</button>';}).join("")+'</div>';
   s.ex.forEach(function(e,i){h+='<section class="card" id="ex-'+i+'">'+exCard(s,i)+'</section>';});
   if(ask==="finish"){
     var c=counts();
-    h+='<div class="card confirm"><p><strong>Terminer la séance ?</strong> '+c.d+' séries validées sur '+c.t+'. Les séries non validées ne sont pas enregistrées.</p>'+
+    h+='<div class="card confirm"><p><strong>Terminer la séance ?</strong> '+c.d+' / '+c.t+' · Seuls les éléments validés sont enregistrés.</p>'+
        '<div class="row wrap"><button type="button" class="btn" data-a="finish-yes">Enregistrer</button><button type="button" class="btn ghost" data-a="ask" data-v="">Continuer</button></div></div>';
   }else if(ask==="drop"){
     h+='<div class="card confirm"><p><strong>Abandonner cette séance ?</strong> Rien ne sera enregistré.</p>'+
@@ -463,9 +554,9 @@ function renderHist(){
   h+='<div class="card"><h2>Séances faites</h2>';
   if(!S.hist.length)h+='<p class="muted">Aucune séance enregistrée pour l\'instant. Termine une séance pour la voir ici.</p>';
   else{
-    h+='<div class="scroll"><table><thead><tr><th>Date</th><th>Séance</th><th class="r">Durée</th><th class="r">Séries</th><th class="r">Tonnage</th></tr></thead><tbody>';
+    h+='<div class="scroll"><table><thead><tr><th>Date</th><th>Séance</th><th class="r">Durée</th><th class="r">Volume</th><th class="r">Tonnage</th></tr></thead><tbody>';
     S.hist.slice(0,60).forEach(function(x){var s=sess(x.sid);
-      h+='<tr><td>'+fmtDate(x.t)+'</td><td>'+(s?esc(s.name):"")+' <span class="muted small">S'+x.week+'</span></td><td class="r">'+fmtDur(x.dur)+'</td><td class="r">'+x.n+'</td><td class="r">'+Math.round(x.vol).toLocaleString("fr-FR")+' kg</td></tr>';});
+      h+='<tr><td>'+fmtDate(x.t)+'</td><td>'+(s?esc(s.name):"")+' <span class="muted small">S'+x.week+'</span></td><td class="r">'+fmtDur(x.dur)+'</td><td class="r">'+(s&&s.activity?x.n+(x.n===1?' étape':' étapes'):x.n)+'</td><td class="r">'+(s&&s.activity?'—':Math.round(x.vol).toLocaleString("fr-FR")+' kg')+'</td></tr>';});
     h+='</tbody></table></div>';
   }
   h+='</div>';
@@ -482,7 +573,7 @@ function renderHist(){
      '<span class="tag">Écran d\'accueil : '+(standalone?"oui":"non")+'</span>'+
      '<span class="tag">Protégé : '+(persisted===true?"oui":persisted===false?"non":"inconnu")+'</span></div></div>';
   h+='<div class="card"><h2>Sauvegarde</h2><p class="small muted">Les données restent dans ce navigateur, sur cet appareil. Copie ce texte dans Notes de temps en temps : il permet de tout restaurer.</p>'+
-     '<textarea id="backup" aria-label="Données de sauvegarde" spellcheck="false">'+esc(JSON.stringify({week:S.week,log:S.log,hist:S.hist}))+'</textarea>'+
+     '<textarea id="backup" aria-label="Données de sauvegarde" spellcheck="false">'+esc(JSON.stringify({cycle:2,light:S.light,ropeWeek:S.ropeWeek,week:S.week,log:S.log,hist:S.hist}))+'</textarea>'+
      '<div class="row wrap"><button type="button" class="btn" data-a="copy">Copier</button><button type="button" class="btn ghost" data-a="import">Restaurer depuis ce texte</button></div>';
   if(ask==="reset")h+='<div class="card confirm"><p><strong>Tout effacer ?</strong> Historique, records et séance en cours seront supprimés.</p><div class="row wrap"><button type="button" class="btn danger" data-a="reset-yes">Effacer</button><button type="button" class="btn ghost" data-a="ask" data-v="">Annuler</button></div></div>';
   else h+='<button type="button" class="link" style="align-self:flex-start;color:var(--rest)" data-a="ask" data-v="reset">Tout effacer</button>';
@@ -501,7 +592,7 @@ function startSession(sid){
   var s=sess(sid);if(!s)return;
   if(S.cur&&S.cur.sid!==sid){flash="Une séance est déjà en cours. Termine-la ou abandonne-la d'abord.";view="home";render();return;}
   if(!S.cur){
-    S.cur={sid:sid,start:Date.now(),week:S.week,sets:{}};
+    S.cur={sid:sid,start:Date.now(),light:S.light,week:S.week,sets:{}};
     s.ex.forEach(function(e){var p=plan(e,S.week);S.cur.sets[p.key]=[];for(var i=0;i<p.sets;i++)S.cur.sets[p.key].push({w:"",r:"",d:false});});
     save();
   }
@@ -524,19 +615,21 @@ function check(key,i,idx){
     return;
   }
   row.d=true;save();redrawEx(idx);
-  var p=plan(sess(S.cur.sid).ex[idx],S.cur.week);
+  var p=plan(sess(S.cur.sid).ex[idx],S.cur.week,true);
   unlockAudio();
   if(p.rest>0)startTimer(p.rest,p.name+" · série "+(i+1)+" faite");
 }
 function finish(){
   var now=Date.now(),n=0,vol=0;
-  Object.keys(S.cur.sets).forEach(function(k){
+  var active=sess(S.cur.sid).activity;
+  if(active)n=counts().d;
+  else Object.keys(S.cur.sets).forEach(function(k){
     var done=[];
     S.cur.sets[k].forEach(function(r){if(r.d){var rr=num(r.r),w=num(r.w)||0;if(rr!==null){done.push({w:w,r:rr});n++;vol+=w*rr;}}});
     if(done.length){(S.log[k]=S.log[k]||[]).push({t:now,sets:done});}
   });
   if(n)S.hist.unshift({t:now,sid:S.cur.sid,week:S.cur.week,dur:now-S.cur.start,n:n,vol:vol});
-  flash=n?"Séance enregistrée : "+n+" séries en "+fmtDur(now-S.cur.start)+".":"Aucune série validée, rien n'a été enregistré.";
+  flash=n?"Séance enregistrée : "+n+(active?(n===1?" étape en ":" étapes en "):(n===1?" série en ":" séries en "))+fmtDur(now-S.cur.start)+".":"Aucun élément validé, rien n'a été enregistré.";
   S.cur=null;S.timer=null;cancelBeep();save();ask="";view="home";render();window.scrollTo(0,0);
   try{if(lock){lock.release();lock=null;}}catch(e){}
 }
@@ -545,7 +638,21 @@ document.addEventListener("click",function(ev){
   var b=ev.target.closest?ev.target.closest("[data-a]"):null;if(!b)return;
   var a=b.getAttribute("data-a"),v=b.getAttribute("data-v"),k=b.getAttribute("data-k"),x=parseInt(b.getAttribute("data-x"),10);
   if(a==="view"){view=v;ask="";render();window.scrollTo(0,0);}
-  else if(a==="week"){S.week=Math.min(9,Math.max(1,S.week+parseInt(v,10)));save();render();}
+  else if(a==="week"){S.week=Math.max(1,S.week+Number(v));if(S.week>5)S.week=1;S.light=false;S.ropeWeek=!S.ropeWeek;save();render();}
+  else if(a==="light"){S.light=!S.light;save();render();}
+  else if(a==="swap"){S.ropeWeek=!S.ropeWeek;save();render();}
+  else if(a==="phase-done"){
+    var e=sess(S.cur.sid).ex[x],row=S.cur.sets[e.id][0];
+    row.d=!row.d;if(S.timer&&S.timer.phase===e.id)stopTimer();save();redrawEx(x);
+  }
+  else if(a==="phase"){
+    var session=sess(S.cur.sid),step=session.ex[x];
+    if(session===rope&&x>0&&x<4){
+      startTimer(60,step.n+" · Corde 1/6");
+      S.timer.interval=0;S.timer.round=x;
+    }else startTimer(step.seconds,step.n);
+    S.timer.phase=step.id;save();
+  }
   else if(a==="start"){startSession(v);}
   else if(a==="resume"){startSession(S.cur.sid);}
   else if(a==="check"){check(k,parseInt(b.getAttribute("data-i"),10),x);}
@@ -557,7 +664,7 @@ document.addEventListener("click",function(ev){
   else if(a==="ask"){ask=v||"";render();if(ask){var c=document.querySelector(".confirm");if(c&&c.scrollIntoView)c.scrollIntoView({block:"center"});}}
   else if(a==="finish-yes"){finish();}
   else if(a==="drop-yes"){S.cur=null;S.timer=null;cancelBeep();save();ask="";view="home";flash="Séance abandonnée.";render();window.scrollTo(0,0);}
-  else if(a==="reset-yes"){S={week:1,log:{},hist:[],cur:null,timer:null};cancelBeep();save();ask="";flash="Tout a été effacé.";view="home";render();}
+  else if(a==="reset-yes"){S={cycle:2,week:1,light:false,ropeWeek:false,log:{},hist:[],cur:null,timer:null};cancelBeep();save();ask="";flash="Tout a été effacé.";view="home";render();}
   else if(a==="copy"){
     var ta=document.getElementById("backup");
     var done=function(ok){b.textContent=ok?"Copié":"Sélectionne le texte et copie-le";};
@@ -581,7 +688,7 @@ document.addEventListener("input",function(ev){
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){tick();keepAwake();if(S.timer&&S.timer.end>Date.now()){unlockAudio();schedBeep();}}});
 
 load().then(function(){
-  if(S.timer&&S.timer.end<Date.now()-30000)S.timer=null;
+  if(S.timer&&S.timer.interval==null&&S.timer.end<Date.now()-30000)S.timer=null;
   render();
   setInterval(tick,250);
   return ensurePersist();

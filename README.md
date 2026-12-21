@@ -7,7 +7,7 @@ Les données de chaque app restent dans le navigateur de l'appareil (IndexedDB).
 
 | App | Dossier | Adresse |
 | --- | --- | --- |
-| Suivi Muscu 5 jours | `suivi-muscu/` | https://paname75.github.io/apps/suivi-muscu/ |
+| Suivi Muscu · Haut / Bas | `suivi-muscu/` | https://paname75.github.io/apps/suivi-muscu/ |
 | Recomp Tracker | `recomp/` | https://paname75.github.io/apps/recomp/ |
 | Tempo PPL | `ppl/` | https://paname75.github.io/apps/ppl/ |
 
