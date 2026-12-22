@@ -124,6 +124,15 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 textarea{width:100%;min-height:110px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:13px/1.4 ui-monospace,Menlo,monospace;padding:10px}
 .note{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-weight:600}
 .note.warn{background:transparent;border:1.5px solid var(--rest);color:var(--rest)}
+.top{flex-wrap:wrap}.tabs{max-width:100%;flex-wrap:wrap;gap:4px}.tabs button{padding:0 9px;font-size:14px}
+#journal22,#plan22{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#journal22 .card{min-width:0;overflow-wrap:anywhere}
+#journal22 summary{cursor:pointer;font-weight:bold;padding:6px 0}
+#journal22 label,#journal22 input,#journal22 select{min-width:0;flex:1}
+#journal22 input,#journal22 select{width:100%;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;padding:8px;min-height:44px}
+#journal22 progress{width:100%;accent-color:var(--accent)}
+#journal22 .link{text-align:left;min-height:38px}
+#journal22 details:not([open]) form{display:none}
 </style>
 </head>
 <body>
@@ -369,6 +378,7 @@ function load(){
 function norm(o){
   return {cycle:2,week:o.cycle===2?Math.min(5,Math.max(1,parseInt(o.week,10)||1)):1,light:!!o.light,ropeWeek:!!o.ropeWeek,
     log:(o.log&&typeof o.log==="object")?o.log:{},
+    supplements:check22(o.supplements),
     hist:Array.isArray(o.hist)?o.hist:[],
     cur:(o.cur&&sess(o.cur.sid)&&o.cur.sets)?o.cur:null,
     timer:(o.timer&&o.timer.end)?o.timer:null};
@@ -459,9 +469,120 @@ function tick(){
 
 /* ---------- Rendu ---------- */
 var app=document.getElementById("app");
+/* V22 · routine and actual doses, dated in the user's local calendar */
+const catalog22={
+ 'Créatine':'g','Whey · protéines':'g','EPA + DHA':'mg','Magnésium élément':'mg','Zinc élément':'mg',
+ 'NAC':'mg','Glycine':'g','R-ALA':'mg','Psyllium':'g','Choline':'mg','Caféine':'mg','Riboflavine':'mg',
+ 'CoQ10':'mg','Urolithine A':'mg','NR':'mg','NMN':'mg','Sélénium':'µg','Vitamine D':'µg','Vitamine B12':'µg',
+ 'Folates':'µg','Fer élément':'mg','Taurine':'mg','Bétaïne':'mg','PQQ':'mg','L-carnitine':'mg','Sulforaphane':'mg'
+};
+const localDay22=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const time22=()=>new Date().toTimeString().slice(0,5);
+const validDay22=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+const validTime22=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const dose22=v=>typeof v==='number'&&isFinite(v)&&v>0;
+const units22=['g','mg','µg','UI','ml','gélule'];
+function check22(j){
+ if(j===undefined)return {version:22,plans:[],events:[]};
+ if(j.version!==22||!Array.isArray(j.plans)||!Array.isArray(j.events))throw Error();
+ const ids=new Map(),seen=new Set();
+ for(const p of j.plans){
+  if(typeof p.id!=='string'||!/^[-a-z0-9]{1,60}$/i.test(p.id)||ids.has(p.id)||!validDay22(p.start)||
+    (p.end!==null&&(!validDay22(p.end)||p.end<p.start))||!validTime22(p.time)||!dose22(p.dose)||
+    !units22.includes(p.unit)||typeof p.name!=='string'||!p.name.trim()||p.name.length>70)throw Error();
+  ids.set(p.id,p);
+ }
+ for(const e of j.events){
+  const p=ids.get(e.id),key=e.id+'_'+e.date;
+  if(!p||seen.has(key)||!validDay22(e.date)||e.date<p.start||(p.end&&e.date>p.end)||
+   !(e.status==='taken'?dose22(e.actual)&&validTime22(e.time):e.status==='skipped'&&e.actual===0&&e.time===null))throw Error();
+  seen.add(key);
+ }
+ return j;
+}
+function backup22(){
+ return {cycle:2,light:S.light,ropeWeek:S.ropeWeek,week:S.week,log:S.log,hist:S.hist,supplements:check22(S.supplements)};
+}
+function export22(){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(backup22())],{type:'application/json'}));
+ a.download='suivi-muscu.json';document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+let day22=localDay22(),lastToday22=day22;
+function render22(){
+ const j=S.supplements??=check22(),today=localDay22(),day=day22;
+ lastToday22=today;
+ const list=j.plans.filter(p=>p.start<=day&&(!p.end||p.end>=day)).sort((a,b)=>a.time.localeCompare(b.time));
+ const event=p=>j.events.find(e=>e.id===p.id&&e.date===day);
+ const taken=list.filter(p=>event(p)?.status==='taken'),skip=list.filter(p=>event(p)?.status==='skipped').length;
+ const totals=new Map();
+ taken.forEach(p=>{const key=p.name+' ('+p.unit+')';totals.set(key,(totals.get(key)||0)+event(p).actual)});
+ const button=(act,label,cls='ghost')=>'<button type="button" class="btn '+cls+'" data-j="'+act+'">'+label+'</button>';
+ app.innerHTML=header()+'<div id="journal22"><div class="card"><div class="row wrap"><h2>Compléments</h2>'+button('today','Aujourd’hui')+'</div>'+
+ '<div class="row">'+button('prev','←')+'<input aria-label="Jour du journal" type="date" id="day22" max="'+today+'" value="'+day+'">'+(day<today?button('next','→'):'')+'</div>'+
+ '<b>'+taken.length+' / '+list.length+' prises · '+skip+' sautées · '+(list.length-taken.length-skip)+' à renseigner</b>'+
+ '<progress max="'+(list.length||1)+'" value="'+taken.length+'"></progress><span class="small">'+[...totals].map(([n,x])=>esc(n)+' · '+Number(x.toPrecision(10)).toLocaleString('fr-FR',{maximumFractionDigits:10})).join(' / ')+'</span>'+
+ '<div id="save22" role="status">'+(storeOK?'':'Stockage indisponible. Exporte tes saisies.')+'</div></div>'+
+ (!list.length?'<p class="muted">Aucune prise prévue ce jour. Ajoute un complément ci-dessous.</p>':'')+
+ list.map((p,i)=>{
+  const e=event(p),done=e?.status==='taken';
+  return '<div class="card" data-index="'+i+'"><div class="row wrap"><strong>'+esc(p.name)+'</strong><span class="tag">'+(done?'✓ Pris':e?'Sauté':'Prévu')+'</span></div>'+
+   '<p class="small muted">'+p.time+' · '+p.dose+' '+p.unit+' prévus'+(p.end===day?' · Dernier jour':'')+'</p>'+
+   '<div class="row"><label>Dose réelle ('+p.unit+')<input class="amount" inputmode="decimal" value="'+(done?e.actual:p.dose)+'"></label>'+
+   '<label>Heure<input class="clock" type="time" value="'+(done?e.time:day===today?time22():p.time)+'"></label></div>'+
+   '<div class="row wrap">'+button('take',done?'Corriger':'Valider la prise','')+(e?button('undo','Annuler la saisie'):button('skip','Sauter'))+'</div>'+
+   (!j.events.some(v=>v.id===p.id)?'<button class="link" data-j="remove">Supprimer du planning</button>':'')+
+   (!p.end&&day===today?'<button class="link" data-j="end">Arrêter après ce jour</button>':'')+'</div>'
+ }).join('')+
+ '<details class="card" '+(list.length?'':'open')+'><summary>＋ Ajouter un complément</summary><form id="plan22">'+
+ '<label>Produit<select id="product22">'+Object.keys(catalog22).map(n=>'<option>'+n+'</option>').join('')+'<option value="">Autre…</option></select></label>'+
+ '<input hidden aria-label="Nom du produit" id="other22" maxlength="70" placeholder="Nom du produit">'+
+ '<div class="row"><label>Dose prévue<input id="dose22" required inputmode="decimal" placeholder="Quantité"></label><label>Unité<select id="unit22">'+units22.map(u=>'<option>'+u+'</option>').join('')+'</select></label></div>'+
+ '<div class="row"><label>Horaire<input type="time" id="time22" required value="'+time22()+'"></label><label>Fréquence<select id="freq22"><option>Chaque jour</option><option>Ce jour seul</option></select></label></div>'+
+ '<p class="small muted">Début le '+day+'. Saisis la quantité d’actif indiquée sur l’étiquette. Pour deux prises, ajoute deux horaires. Aucune dose automatique.</p>'+
+ '<button class="btn">Ajouter au planning</button></form></details>'+
+ '<div class="card"><h3>Historique des prises</h3>'+[...new Set(j.events.map(e=>e.date))].sort().reverse().slice(0,14).map(d=>'<button class="link" data-j="'+d+'">'+d+' · '+j.events.filter(e=>e.date===d&&e.status==='taken').length+' prises</button>').join('')+
+ '<p class="small muted">14 derniers jours renseignés. Le calendrier donne accès à toutes les dates. Export privé avec séances, planning et journal complet.</p>'+button('export','Exporter pour Genomic V22 · JSON')+'</div></div>';
+ const root=document.getElementById('journal22'),get=id=>document.getElementById(id);
+ function refresh(){save();render22();saveQ.then(()=>{if(get('save22'))get('save22').textContent=storeOK?'Enregistré sur cet appareil':'Échec du stockage. Exporte tes données.'})}
+ function move(d){if(validDay22(d)&&d<=localDay22())day22=d;render22()}
+ get('day22').onchange=e=>move(e.target.value);
+ get('product22').onchange=e=>{const n=e.target.value;get('other22').hidden=!!n;if(n)get('unit22').value=catalog22[n]};
+ const amount=x=>Number(x.value.trim().replace(',','.'));
+ get('plan22').onsubmit=e=>{
+  e.preventDefault();
+  const name=get('product22').value||get('other22').value.trim(),dose=amount(get('dose22')),unit=get('unit22').value,time=get('time22').value;
+  if(!name||!dose22(dose)||!validTime22(time))return alert('Vérifie le nom, la dose positive et l’heure.');
+  const end=get('freq22').selectedIndex?day:null;
+  if(j.plans.some(p=>p.name===name&&p.time===time&&(!p.end||p.end>=day)&&(!end||p.start<=end)))return alert('Ce produit est déjà prévu à cette heure.');
+  j.plans.push({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name,dose,unit,time,start:day,end});refresh();
+ };
+ root.oninput=e=>{if(e.target.matches('.clock'))e.target.dataset.edited='1'};
+ root.onclick=e=>{
+  const b=e.target.closest('[data-j]');if(!b)return;
+  const a=b.dataset.j;
+  if(a==='export')return export22();
+  if(a==='today')return move(localDay22());
+  if(validDay22(a))return move(a);
+  if(a==='prev'||a==='next'){const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+(a==='prev'?-1:1));return move(localDay22(d))}
+  const card=b.closest('[data-index]'),p=list[card.dataset.index];
+  if(a==='remove'){if(confirm('Supprimer ce créneau sans historique ?')){j.plans=j.plans.filter(v=>v!==p);refresh()}return}
+  if(a==='end'){if(confirm('Arrêter cette routine demain et conserver son historique ?')){p.end=day;refresh()}return}
+  if(day===today&&today!==localDay22())return move(localDay22());
+  const clock=card.querySelector('.clock');
+  const actual=amount(card.querySelector('.amount')),time=day===today&&!clock.dataset.edited&&!event(p)?.time?time22():clock.value;
+  if(a==='take'&&(!dose22(actual)||!validTime22(time)))return alert('Vérifie la dose et l’heure.');
+  j.events=j.events.filter(v=>v.id!==p.id||v.date!==day);
+  if(a!=='undo')j.events.push({id:p.id,date:day,status:a==='take'?'taken':'skipped',actual:a==='take'?actual:0,time:a==='take'?time:null});
+  refresh();
+ };
+}
+
 function header(){
   return '<div class="top"><h1>Suivi Muscu</h1><div class="tabs">'+
     '<button type="button" data-a="view" data-v="home" aria-current="'+(view==="home")+'">Séances</button>'+
+    '<button type="button" data-a="view" data-v="supp" aria-current="'+(view==="supp")+'">Compléments</button>'+
     '<button type="button" data-a="view" data-v="hist" aria-current="'+(view==="hist")+'">Historique</button></div></div>';
 }
 function renderHome(){
@@ -573,9 +694,9 @@ function renderHist(){
      '<span class="tag">Écran d\'accueil : '+(standalone?"oui":"non")+'</span>'+
      '<span class="tag">Protégé : '+(persisted===true?"oui":persisted===false?"non":"inconnu")+'</span></div></div>';
   h+='<div class="card"><h2>Sauvegarde</h2><p class="small muted">Les données restent dans ce navigateur, sur cet appareil. Copie ce texte dans Notes de temps en temps : il permet de tout restaurer.</p>'+
-     '<textarea id="backup" aria-label="Données de sauvegarde" spellcheck="false">'+esc(JSON.stringify({cycle:2,light:S.light,ropeWeek:S.ropeWeek,week:S.week,log:S.log,hist:S.hist}))+'</textarea>'+
-     '<div class="row wrap"><button type="button" class="btn" data-a="copy">Copier</button><button type="button" class="btn ghost" data-a="import">Restaurer depuis ce texte</button></div>';
-  if(ask==="reset")h+='<div class="card confirm"><p><strong>Tout effacer ?</strong> Historique, records et séance en cours seront supprimés.</p><div class="row wrap"><button type="button" class="btn danger" data-a="reset-yes">Effacer</button><button type="button" class="btn ghost" data-a="ask" data-v="">Annuler</button></div></div>';
+     '<textarea id="backup" aria-label="Données de sauvegarde" spellcheck="false">'+esc(JSON.stringify(backup22()))+'</textarea>'+
+     '<div class="row wrap"><button type="button" class="btn" data-a="copy">Copier</button><button type="button" class="btn ghost" data-a="download22">Exporter JSON · V22</button><button type="button" class="btn ghost" data-a="import">Restaurer depuis ce texte</button></div>';
+  if(ask==="reset")h+='<div class="card confirm"><p><strong>Tout effacer ?</strong> Historique, compléments, records et séance en cours seront supprimés.</p><div class="row wrap"><button type="button" class="btn danger" data-a="reset-yes">Effacer</button><button type="button" class="btn ghost" data-a="ask" data-v="">Annuler</button></div></div>';
   else h+='<button type="button" class="link" style="align-self:flex-start;color:var(--rest)" data-a="ask" data-v="reset">Tout effacer</button>';
   h+='<p class="small muted">Le bip de fin de repos suit le bouton silencieux de l\'iPhone et ne sonne pas écran verrouillé. Le chrono, lui, reste juste.</p></div>';
   app.innerHTML=h;
@@ -583,6 +704,7 @@ function renderHist(){
 function render(){
   if(view==="session"&&S.cur)renderSession();
   else if(view==="hist")renderHist();
+  else if(view==="supp")render22();
   else{view="home";renderHome();}
   tick();
 }
@@ -637,7 +759,8 @@ function finish(){
 document.addEventListener("click",function(ev){
   var b=ev.target.closest?ev.target.closest("[data-a]"):null;if(!b)return;
   var a=b.getAttribute("data-a"),v=b.getAttribute("data-v"),k=b.getAttribute("data-k"),x=parseInt(b.getAttribute("data-x"),10);
-  if(a==="view"){view=v;ask="";render();window.scrollTo(0,0);}
+  if(a==="download22")return export22();
+  if(a==="view"){if(v==="supp")day22=localDay22();view=v;ask="";render();window.scrollTo(0,0);}
   else if(a==="week"){S.week=Math.max(1,S.week+Number(v));if(S.week>5)S.week=1;S.light=false;S.ropeWeek=!S.ropeWeek;save();render();}
   else if(a==="light"){S.light=!S.light;save();render();}
   else if(a==="swap"){S.ropeWeek=!S.ropeWeek;save();render();}
@@ -674,7 +797,8 @@ document.addEventListener("click",function(ev){
   else if(a==="import"){
     try{var o=JSON.parse(document.getElementById("backup").value);
       if(!o||typeof o!=="object"||!o.log)throw new Error("format");
-      var n=norm(o);n.cur=S.cur;n.timer=S.timer;S=n;save();flash="Données restaurées.";}
+      var n=norm(o);if(!confirm("Remplacer les séances sauvegardées"+(o.supplements?" et le journal des compléments":"")+" ?"))return;
+      if(!o.supplements)n.supplements=S.supplements;n.cur=S.cur;n.timer=S.timer;S=n;save();flash="Données restaurées.";}
     catch(e){flash="Texte illisible : colle la sauvegarde complète, sans rien modifier.";}
     render();window.scrollTo(0,0);
   }
@@ -685,7 +809,7 @@ document.addEventListener("input",function(ev){
   var row=rows[parseInt(t.getAttribute("data-i"),10)];if(!row)return;
   row[t.getAttribute("data-f")]=t.value.trim();t.classList.remove("miss");save();
 });
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){tick();keepAwake();if(S.timer&&S.timer.end>Date.now()){unlockAudio();schedBeep();}}});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){if(view==="supp"&&day22===lastToday22&&day22!==localDay22()){day22=localDay22();render22()}tick();keepAwake();if(S.timer&&S.timer.end>Date.now()){unlockAudio();schedBeep();}}});
 
 load().then(function(){
   if(S.timer&&S.timer.interval==null&&S.timer.end<Date.now()-30000)S.timer=null;
