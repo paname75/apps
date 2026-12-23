@@ -147,6 +147,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1.5px solid var(-
       <div class="row">
         <button type="button" data-a="t-add" data-v="-15" id="t-minus">−15 s</button>
         <button type="button" data-a="t-add" data-v="15" id="t-plus">+15 s</button>
+        <button hidden type="button" id="hyPause" data-a="hyPause">Pause</button>
         <button type="button" data-a="t-stop" id="t-stop">Passer</button>
       </div>
     </div>
@@ -232,6 +233,74 @@ function activity(id,name,sub,dur,steps){
     return {id:id+i,n:step[0],cue:step[1],seconds:step[2],sets:1};
   })};
 }
+var oldWednesday=activity("aerobic","Mercredi · Cardio","Course ou vélo et mobilité","45–55 min",[
+  ["Échauffement","5 min faciles",300],["Course ou vélo","30–35 min à une allure qui permet de parler",1800],
+  ["Retour au calme","5 min faciles",300],["Mobilité","5–10 min sans forcer",300]
+ ]);
+var hySteps=[];
+[
+ ["Fentes","Farmer carry"],
+ ["Burpees","Rameur"],
+ ["Wall balls","Course"],
+ ["Traîneau","Course"]
+].forEach(function(pair,block){
+ for(let tour=1;tour<=2;tour++)for(const name of pair)
+  hySteps.push([name,"Bloc "+(block+1)+"/4 · Tour "+tour+"/2",120]);
+});
+var hyrox=activity("hyrox","Mercredi soir · HYROX","4 blocs × 2 tours · 16 × 2 min","32 min",hySteps);
+function hyName(i){
+ if(i!==12&&i!==14)return hyrox.ex[i].n;
+ return S.cur.sets[hyrox.ex[i].id][0].sled==="pull"?"Sled pull":"Sled push";
+}
+function hyLabel(i){
+ return (i+1)+"/16 · "+hyName(i)+(i<15?" → "+hyName(i+1):" · Dernier effort");
+}
+function hyStart(i){
+ if(S.timer?.hy!=null)return;
+ startTimer(120,hyLabel(i));S.timer.hy=i;save();tick();
+}
+function hyToggle(){
+ var t=S.timer;
+ if(t.paused){t.end=Date.now()+t.paused;delete t.paused;unlockAudio();schedBeep();}
+ else{t.paused=Math.max(1,t.end-Date.now());cancelBeep();}
+ save();tick();
+}
+function hyTick(t){
+ let advanced=false;
+ while(!t.paused&&t.end<=Date.now()){
+  S.cur.sets[hyrox.ex[t.hy].id][0].d=true;
+  redrawEx(t.hy);
+  if(t.hy===15){
+   S.timer=null;save();tick();
+   if(view==="session"){
+    const done=document.getElementById("hyStatus");
+    if(done)done.textContent="Circuit terminé · vérifie tes étapes puis enregistre.";
+   }
+   return;
+  }
+  t.hy++;t.end+=120000;advanced=true;
+ }
+ if(advanced){save();schedBeep();}
+ t.label=hyLabel(t.hy);
+ const remaining=t.paused||t.end-Date.now();
+ elLab.textContent=t.label;elTime.textContent=fmtT(Math.ceil(remaining/1000));
+ elBar.style.width=(100-remaining/1200)+"%";
+ elT.className="on";document.body.classList.add("has-timer");
+ document.getElementById("t-minus").style.display="none";
+ document.getElementById("t-plus").style.display="none";
+ document.getElementById("hyPause").hidden=false;
+ document.getElementById("hyPause").textContent=t.paused?"Reprendre":"Pause";
+ document.getElementById("t-stop").textContent="Arrêter";
+}
+function hyPanel(){
+ return '<div class="card"><h3>32 min · 4 blocs de 8 min</h3>'+
+ '<p class="small">Deux tours par bloc. Chaque atelier dure 2 min. Lance HIIT sur Apple Santé pour la séance entière. Après échauffement, démarre ici les 32 min. Le chrono enchaîne les ateliers et coche les étapes écoulées. Corrige-les au besoin avant l’enregistrement.</p>'+
+ '<p class="small">Pars à une allure régulière sur les fentes et les burpees. Garde assez de souffle pour les deux dernières courses.</p>'+
+ '<div class="row wrap">'+[12,14].map(i=>'<button class="chip" data-a="sled" data-x="'+i+'">Tour '+(i===12?1:2)+' · '+hyName(i)+' ⇄</button>').join("")+'</div>'+
+ '<p id="hyStatus" class="small muted" role="status">Choisis push ou pull par tour. Pause possible entre les ateliers.</p>'+
+ '<button class="btn block" data-a="hyGo">Démarrer au premier atelier non validé</button>'+
+ '<p class="small">Si besoin, place 25–35 g de glucides dans ton repas 1 à 2 h avant. Eau pendant les 32 min. Après, dîner avec protéines et féculents. Inclus dans les apports du jour.</p></div>';
+}
 var run=activity("run","Samedi · Course","A · Endurance facile","45 min",[
   ["Échauffement","5 min très faciles",300],["Course continue","35 min à allure confortable",2100],["Retour au calme","5 min de marche",300]
 ]);
@@ -257,10 +326,7 @@ var P=[
   lift("calf","Mollets debout",3,"12–20",60),
   lift("releve-jambes","Relevé de jambes suspendu",3,"10–15",60,"Poids du corps")
  ]},
- activity("aerobic","Mercredi · Cardio","Course ou vélo et mobilité","45–55 min",[
-  ["Échauffement","5 min faciles",300],["Course ou vélo","30–35 min à une allure qui permet de parler",1800],
-  ["Retour au calme","5 min faciles",300],["Mobilité","5–10 min sans forcer",300]
- ]),
+ hyrox,
  {id:"upperB",name:"Jeudi · Haut B",sub:"Hypertrophie et dos",dur:"75 min",ex:[
   incline(4),lift("row-supported","Rowing poitrine en appui",4,"8–12",120),
   lift("press-db","Développé épaules haltères",3,"8–12",120,"20–24 kg par main"),
@@ -297,6 +363,7 @@ function plan(ex,w,current){
   return {...ex,key:ex.id,name:ex.n,sets:light&&!ex.seconds?Math.round(ex.sets*0.65):ex.sets,rir:effort(w,light)};
 }
 function daily(s){
+  if(s===hyrox)return "Effort intense · pas de cardio supplémentaire · eau pendant le circuit";
   return s.activity?"2 350 kcal · "+(s===P[6]?"8 000–10 000":"10 000")+" pas":"2 600 kcal · 8 000 pas";
 }
 function saturday(){return S.ropeWeek?rope:run;}
@@ -396,7 +463,7 @@ function fmtT(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=se
 function fmtDur(ms){var m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+"h"+(m%60<10?"0":"")+(m%60);}
 function fmtDate(t){try{return new Date(t).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});}catch(e){return "";}}
 function fmtKg(n){return (Math.round(n*100)/100).toString().replace(".",",");}
-function sess(id){return P.concat(rope,legacy).find(s=>s.id===id);}
+function sess(id){return P.concat(rope,oldWednesday,legacy).find(s=>s.id===id);}
 function lastOf(key){var a=S.log[key];return a&&a.length?a[a.length-1]:null;}
 function bestOf(key){
   var a=S.log[key]||[],b=null;
@@ -418,7 +485,7 @@ var AC=null,nodes=[],lock=null;
 function unlockAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();}catch(e){}}
 function cancelBeep(){nodes.forEach(function(n){try{n.stop();}catch(e){}});nodes=[];}
 function schedBeep(){
-  cancelBeep();if(!AC||!S.timer)return;
+  cancelBeep();if(!AC||!S.timer||S.timer.paused)return;
   try{
     var dt=Math.max(0,(S.timer.end-Date.now())/1000);
     [0,.3,.6].forEach(function(o,k){
@@ -442,6 +509,8 @@ function stopTimer(){S.timer=null;save();cancelBeep();tick();}
 function tick(){
   var top=document.getElementById("elapsed");
   if(top&&S.cur)top.textContent=fmtDur(Date.now()-S.cur.start);
+  if(S.timer?.hy!=null&&S.cur?.sid==="hyrox")return hyTick(S.timer);
+  document.getElementById("hyPause").hidden=true;
   if(!S.timer){elT.className="";document.body.classList.remove("has-timer");return;}
   var t=S.timer,changed=false;
   while(t.end<=Date.now()&&t.interval<11){
@@ -616,6 +685,12 @@ function renderHome(){
 function exCard(s,idx){
   var p=plan(s.ex[idx],S.cur.week,true),rows=S.cur.sets[p.key]||[];
   if(s.activity){
+    if(s===hyrox){
+      const on=rows[0].d;
+      return '<div class="ex-head"><h3>'+(idx+1)+' · '+hyName(idx)+'</h3></div><p class="cue">'+p.cue+' · 2 min</p>'+
+        '<div class="row between"><button class="chip" data-a="hyFrom" data-x="'+idx+'">▶ Dès ici</button>'+
+        '<button class="btn ghost" data-a="phase-done" data-x="'+idx+'" aria-pressed="'+on+'">'+(on?'✓ Fait · Annuler':'Valider')+'</button></div>';
+    }
     var done=rows[0].d, round=s===rope&&idx>=1&&idx<=3;
     return '<div class="ex-head"><h3>'+esc(p.name)+'</h3></div><p class="cue">'+esc(p.cue)+'</p>'+
       '<div class="row between"><button class="chip" data-a="phase" data-x="'+idx+'">▶ '+fmtT(p.seconds)+'</button>'+
@@ -651,7 +726,11 @@ function renderSession(){
   var h='<div class="bar"><div class="row between"><button type="button" class="link" data-a="view" data-v="home">‹ Séances</button>'+
     '<span class="small muted">Semaine '+S.cur.week+(s.activity?'':' · '+(legacy.includes(s)?"Ancien programme":"RIR "+effort(S.cur.week,S.cur.light)))+'</span></div>'+
     '<h2>'+esc(s.name)+'</h2><div id="prog"></div></div>';
-  if(!legacy.includes(s))h+='<p class="small muted">'+daily(s)+(s.activity?' · Valide chaque étape après l’effort.':' · Haltères en kg par main, répétitions par côté.')+'</p>';
+  if(s===hyrox)h+=hyPanel();
+  else if(!legacy.includes(s))h+='<p class="small muted">'+daily(s)+(s.activity?' · Valide chaque étape après l’effort.':' · Haltères en kg par main, répétitions par côté.')+'</p>';
+  if(s.id==="lowerA")h+='<p class="note">HYROX demain soir · garde 2–3 répétitions en réserve sur les fentes. Si les jambes sont lourdes, retire une série de fentes.</p>';
+  if(s.id==="lowerB")h+='<p class="note">Après le HYROX, vérifie la récupération des jambes à l’échauffement avant de monter les charges.</p>';
+  if(s.id==="upperB")h+='<p class="note">Prise fatiguée après le farmer et le rameur ? Garde deux répétitions en réserve sur les tirages.</p>';
   if(s.id==="upperB")h+='<p class="small">Supersets possibles en fin de séance · exercices 5 + 6, puis 7 + 8.</p>';
   if(!s.activity)h+='<div class="card quick"><span class="small muted">Chrono libre</span>'+
     [60,90,120,180].map(function(v){return '<button type="button" class="chip num" data-a="free" data-v="'+v+'">'+fmtT(v)+'</button>';}).join("")+'</div>';
@@ -677,7 +756,7 @@ function renderHist(){
   else{
     h+='<div class="scroll"><table><thead><tr><th>Date</th><th>Séance</th><th class="r">Durée</th><th class="r">Volume</th><th class="r">Tonnage</th></tr></thead><tbody>';
     S.hist.slice(0,60).forEach(function(x){var s=sess(x.sid);
-      h+='<tr><td>'+fmtDate(x.t)+'</td><td>'+(s?esc(s.name):"")+' <span class="muted small">S'+x.week+'</span></td><td class="r">'+fmtDur(x.dur)+'</td><td class="r">'+(s&&s.activity?x.n+(x.n===1?' étape':' étapes'):x.n)+'</td><td class="r">'+(s&&s.activity?'—':Math.round(x.vol).toLocaleString("fr-FR")+' kg')+'</td></tr>';});
+      h+='<tr><td>'+fmtDate(x.t)+'</td><td>'+(s?esc(s.name):"")+(x.sid==="hyrox"&&Array.isArray(x.sled)?" · "+esc(x.sled.map(v=>v||"—").join(" / "))+" · "+x.n*2+" min validées":"")+' <span class="muted small">S'+x.week+'</span></td><td class="r">'+fmtDur(x.dur)+'</td><td class="r">'+(s&&s.activity?x.n+(x.n===1?' étape':' étapes'):x.n)+'</td><td class="r">'+(s&&s.activity?'—':Math.round(x.vol).toLocaleString("fr-FR")+' kg')+'</td></tr>';});
     h+='</tbody></table></div>';
   }
   h+='</div>';
@@ -750,7 +829,14 @@ function finish(){
     S.cur.sets[k].forEach(function(r){if(r.d){var rr=num(r.r),w=num(r.w)||0;if(rr!==null){done.push({w:w,r:rr});n++;vol+=w*rr;}}});
     if(done.length){(S.log[k]=S.log[k]||[]).push({t:now,sets:done});}
   });
-  if(n)S.hist.unshift({t:now,sid:S.cur.sid,week:S.cur.week,dur:now-S.cur.start,n:n,vol:vol});
+  if(n){
+    const rec={t:now,sid:S.cur.sid,week:S.cur.week,dur:now-S.cur.start,n:n,vol:vol};
+    if(rec.sid==="hyrox"){
+      rec.intervals=hyrox.ex.map((e,i)=>S.cur.sets[e.id][0].d?i+1:0).filter(Boolean);
+      rec.sled=[12,14].map(i=>S.cur.sets[hyrox.ex[i].id][0].d?(hyName(i)==="Sled pull"?"pull":"push"):null);
+    }
+    S.hist.unshift(rec);
+  }
   flash=n?"Séance enregistrée : "+n+(active?(n===1?" étape en ":" étapes en "):(n===1?" série en ":" séries en "))+fmtDur(now-S.cur.start)+".":"Aucun élément validé, rien n'a été enregistré.";
   S.cur=null;S.timer=null;cancelBeep();save();ask="";view="home";render();window.scrollTo(0,0);
   try{if(lock){lock.release();lock=null;}}catch(e){}
@@ -764,6 +850,16 @@ document.addEventListener("click",function(ev){
   else if(a==="week"){S.week=Math.max(1,S.week+Number(v));if(S.week>5)S.week=1;S.light=false;S.ropeWeek=!S.ropeWeek;save();render();}
   else if(a==="light"){S.light=!S.light;save();render();}
   else if(a==="swap"){S.ropeWeek=!S.ropeWeek;save();render();}
+  else if(a==="sled"){
+    const row=S.cur.sets[hyrox.ex[x].id][0];
+    row.sled=row.sled==="pull"?"push":"pull";save();render();
+  }
+  else if(a==="hyPause"&&S.timer?.hy!=null)hyToggle();
+  else if(a==="hyGo"||a==="hyFrom"){
+    const i=a==="hyGo"?hyrox.ex.findIndex(e=>!S.cur.sets[e.id][0].d):x;
+    if(i>=0&&S.timer?.hy==null){hyStart(i);keepAwake();}
+    else document.getElementById("hyStatus").textContent=i<0?"Toutes les étapes sont validées.":"Arrête le chrono en cours pour repartir d’un autre atelier.";
+  }
   else if(a==="phase-done"){
     var e=sess(S.cur.sid).ex[x],row=S.cur.sets[e.id][0];
     row.d=!row.d;if(S.timer&&S.timer.phase===e.id)stopTimer();save();redrawEx(x);
@@ -812,7 +908,7 @@ document.addEventListener("input",function(ev){
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){if(view==="supp"&&day22===lastToday22&&day22!==localDay22()){day22=localDay22();render22()}tick();keepAwake();if(S.timer&&S.timer.end>Date.now()){unlockAudio();schedBeep();}}});
 
 load().then(function(){
-  if(S.timer&&S.timer.interval==null&&S.timer.end<Date.now()-30000)S.timer=null;
+  if(S.timer&&S.timer.hy==null&&S.timer.interval==null&&S.timer.end<Date.now()-30000)S.timer=null;
   render();
   setInterval(tick,250);
   return ensurePersist();
