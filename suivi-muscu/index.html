@@ -445,6 +445,7 @@ function load(){
 function norm(o){
   return {cycle:2,week:o.cycle===2?Math.min(5,Math.max(1,parseInt(o.week,10)||1)):1,light:!!o.light,ropeWeek:!!o.ropeWeek,
     log:(o.log&&typeof o.log==="object")?o.log:{},
+    cardio:o.cardio?cardioSummary(o.cardio):null,
     supplements:check22(o.supplements),
     hist:Array.isArray(o.hist)?o.hist:[],
     cur:(o.cur&&sess(o.cur.sid)&&o.cur.sets)?o.cur:null,
@@ -570,7 +571,7 @@ function check22(j){
  return j;
 }
 function backup22(){
- return {cycle:2,light:S.light,ropeWeek:S.ropeWeek,week:S.week,log:S.log,hist:S.hist,supplements:check22(S.supplements)};
+ return {cycle:2,light:S.light,ropeWeek:S.ropeWeek,week:S.week,log:S.log,hist:S.hist,cardio:S.cardio,supplements:check22(S.supplements)};
 }
 function export22(){
  const a=document.createElement('a');
@@ -648,14 +649,65 @@ function render22(){
  };
 }
 
+function cardioSummary(d){
+ if(!d||d.version!==2||!validDay22(d.end)||!Number.isFinite(d.reference)||!d.sports||!d.zone_min)throw Error();
+ const val=x=>Number.isFinite(x)?x:null;
+ const zones={};
+ for(const k of ["Z1","Z2","Z3","Z4","Z5"])zones[k]=val(d.zone_min[k]);
+ const sports={};
+ for(const k of ["Running","JumpRope","HIIT mercredi soir (HYROX présumé)","TraditionalStrengthTraining","HIIT"]){
+  const x=d.sports[k];if(!x)continue;
+  const y={n:val(x.n),peak:val(x.peak),coverage:val(x.coverage)};
+  for(const key of ["drop60","drop120","drop180","t20","t30","t40"]){
+   y[key]={n:val(x[key]?.n),median:val(x[key]?.median)};
+  }
+  sports[k]=y;
+ }
+ return {version:2,end:d.end,reference:d.reference,rest:val(d.rest),zone_min:zones,sports};
+}
+function cardioNote(){
+ const z=S.cardio?.zone_min;
+ return z?.Z2&&z.Z3?'<p class="note">Endurance facile · Z2 indicative '+z.Z2+'–'+(z.Z3-1)+' bpm · '+esc(S.cardio.end)+'</p>':'';
+}
+function renderCardio(){
+ const c=S.cardio;
+ let h=header()+'<div class="card"><h2>Cardio · Apple Santé</h2><p class="muted small">Choisis le JSON Cardio V2 de Genome Explorer. Seuls les repères et les résumés par sport sont conservés dans cette appli.</p><input style="width:100%" type="file" id="cardioFile" aria-label="Importer Cardio V2" accept=".json,application/json"><p role="status" id="cardioStatus"></p></div>';
+ if(c){
+  h+='<div class="card"><h2>Zones provisoires</h2><p>'+esc(c.end)+' · repos '+(c.rest??'—')+' · référence '+c.reference+' bpm</p><div class="target">';
+  const z=Object.values(c.zone_min);
+  z.forEach((v,i)=>{if(v)h+='<span class="tag">Z'+(i+1)+' · '+v+'–'+(i===4?c.reference:z[i+1]-1)+'</span>'});
+  h+='</div><p class="small">Le mercredi, suis tes intervalles HYROX sans chercher un pic de FC. Compare les baisses après des efforts similaires.</p></div>';
+  for(const [name,x] of Object.entries(c.sports)){
+   const txt=(k,unit)=>x[k].n?x[k].median+' '+unit+' ('+x[k].n+')':'—';
+   h+='<div class="card"><h3>'+esc(name)+'</h3><div>'+x.n+' séances · couverture '+Math.round(x.coverage*100)+' % · pic '+(x.peak??'—')+' bpm</div><p>Baisse médiane après la fin</p>';
+   for(const t of [60,120,180])h+='<div>'+t/60+' min · '+txt('drop'+t,'bpm')+'</div>';
+   h+='<p>Délai médian si baisse atteinte</p>';
+   for(const t of [20,30,40])h+='<div>−'+t+' bpm · '+txt('t'+t,'s')+'</div>';
+   h+='</div>';
+  }
+ }
+ app.innerHTML=h;
+ document.getElementById('cardioFile').onchange=async function(){
+  const file=this.files[0];if(!file)return;
+  try{
+   if(file.size>32*1024*1024)throw Error();
+   const report=JSON.parse(await file.text());
+   if(!this.isConnected||!Array.isArray(report.sessions))throw Error();
+   S.cardio=cardioSummary(report);save();renderCardio();
+   document.getElementById('cardioStatus').textContent='Repères mis à jour.';
+  }catch(e){if(this.isConnected)document.getElementById('cardioStatus').textContent='Fichier Cardio V2 attendu (32 Mo maximum).';}
+ };
+}
+
 function header(){
   return '<div class="top"><h1>Suivi Muscu</h1><div class="tabs">'+
     '<button type="button" data-a="view" data-v="home" aria-current="'+(view==="home")+'">Séances</button>'+
     '<button type="button" data-a="view" data-v="supp" aria-current="'+(view==="supp")+'">Compléments</button>'+
+    '<button type="button" data-a="view" data-v="cardio" aria-current="'+(view==="cardio")+'">Cardio</button>'+
     '<button type="button" data-a="view" data-v="hist" aria-current="'+(view==="hist")+'">Historique</button></div></div>';
 }
 function renderHome(){
-  var h=header();
+  var h=header()+cardioNote();
   if(flash){h+='<p class="note">'+esc(flash)+'</p>';flash="";}
   if(!storeOK)h+='<p class="note warn">Le stockage local est indisponible ici. Tes saisies seront perdues à la fermeture de la page.</p>';
   else if(!standalone&&persisted===false)h+='<p class="small muted">Pour protéger tes données sur iPhone, ouvre cette page dans Safari puis Partager, Sur l\'écran d\'accueil.</p>';
@@ -726,7 +778,11 @@ function renderSession(){
   var h='<div class="bar"><div class="row between"><button type="button" class="link" data-a="view" data-v="home">‹ Séances</button>'+
     '<span class="small muted">Semaine '+S.cur.week+(s.activity?'':' · '+(legacy.includes(s)?"Ancien programme":"RIR "+effort(S.cur.week,S.cur.light)))+'</span></div>'+
     '<h2>'+esc(s.name)+'</h2><div id="prog"></div></div>';
-  if(s===hyrox)h+=hyPanel();
+  if(s===hyrox){
+    h+=hyPanel();
+    const x=S.cardio?.sports?.["HIIT mercredi soir (HYROX présumé)"];
+    if(x)h+='<p class="note">Pic filtré historique '+(x.peak??'—')+' bpm · '+x.n+' séances présumées. Note la fin du dernier effort avant le retour au calme.</p>';
+  }
   else if(!legacy.includes(s))h+='<p class="small muted">'+daily(s)+(s.activity?' · Valide chaque étape après l’effort.':' · Haltères en kg par main, répétitions par côté.')+'</p>';
   if(s.id==="lowerA")h+='<p class="note">HYROX demain soir · garde 2–3 répétitions en réserve sur les fentes. Si les jambes sont lourdes, retire une série de fentes.</p>';
   if(s.id==="lowerB")h+='<p class="note">Après le HYROX, vérifie la récupération des jambes à l’échauffement avant de monter les charges.</p>';
@@ -782,6 +838,7 @@ function renderHist(){
 }
 function render(){
   if(view==="session"&&S.cur)renderSession();
+  else if(view==="cardio")renderCardio();
   else if(view==="hist")renderHist();
   else if(view==="supp")render22();
   else{view="home";renderHome();}
@@ -894,7 +951,7 @@ document.addEventListener("click",function(ev){
     try{var o=JSON.parse(document.getElementById("backup").value);
       if(!o||typeof o!=="object"||!o.log)throw new Error("format");
       var n=norm(o);if(!confirm("Remplacer les séances sauvegardées"+(o.supplements?" et le journal des compléments":"")+" ?"))return;
-      if(!o.supplements)n.supplements=S.supplements;n.cur=S.cur;n.timer=S.timer;S=n;save();flash="Données restaurées.";}
+      if(!o.cardio)n.cardio=S.cardio;if(!o.supplements)n.supplements=S.supplements;n.cur=S.cur;n.timer=S.timer;S=n;save();flash="Données restaurées.";}
     catch(e){flash="Texte illisible : colle la sauvegarde complète, sans rien modifier.";}
     render();window.scrollTo(0,0);
   }
