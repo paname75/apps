@@ -363,6 +363,12 @@ function plan(ex,w,current){
   return {...ex,key:ex.id,name:ex.n,sets:light&&!ex.seconds?Math.round(ex.sets*0.65):ex.sets,rir:effort(w,light)};
 }
 function daily(s){
+  try{
+    const p=JSON.parse(localStorage.getItem('today.plan.1')),day=p?.week?.find(x=>x.id===(s===rope?'run':s.id));
+    if(p?.schema==='genome.today/1'&&Number.isFinite(day?.kcal)&&Number.isFinite(day.steps))
+      return 'Today · '+day.kcal+' kcal · '+day.steps+' pas'+(s===hyrox?' · eau, sans cardio supplémentaire':'');
+  }catch{}
+
   if(s===hyrox)return "Effort intense · pas de cardio supplémentaire · eau pendant le circuit";
   return s.activity?"2 350 kcal · "+(s===P[6]?"8 000–10 000":"10 000")+" pas":"2 600 kcal · 8 000 pas";
 }
@@ -452,7 +458,18 @@ function norm(o){
     timer:(o.timer&&o.timer.end)?o.timer:null};
 }
 var saveQ=Promise.resolve();
+function shareSession(){
+  try{
+    if(!storeOK)return;
+    const last={};
+    for(const s of P.concat(rope)){
+      const rec=lastDone(s.id);if(rec)last[s.id]=localDay22(new Date(rec.t));
+    }
+    localStorage.setItem('today.session.1',JSON.stringify({ropeWeek:S.ropeWeek,last}));
+  }catch{}
+}
 function save(){
+  shareSession();
   var snap;try{snap=JSON.parse(JSON.stringify(S));}catch(e){return;}
   saveQ=saveQ.then(function(){return Store.set(KEY,snap);}).then(function(){storeOK=true;},function(){storeOK=false;});
 }
@@ -711,7 +728,7 @@ function header(){
     '<button type="button" data-a="view" data-v="hist" aria-current="'+(view==="hist")+'">Historique</button></div></div>';
 }
 function renderHome(){
-  var h=header()+cardioNote();
+  var h=header()+cardioNote()+'<p><a style="color:inherit" href="../today/">← Today · Programme du jour</a></p>';
   if(flash){h+='<p class="note">'+esc(flash)+'</p>';flash="";}
   if(!storeOK)h+='<p class="note warn">Le stockage local est indisponible ici. Tes saisies seront perdues à la fermeture de la page.</p>';
   else if(!standalone&&persisted===false)h+='<p class="small muted">Pour protéger tes données sur iPhone, ouvre cette page dans Safari puis Partager, Sur l\'écran d\'accueil.</p>';
@@ -969,6 +986,12 @@ document.addEventListener("input",function(ev){
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){if(view==="supp"&&day22===lastToday22&&day22!==localDay22()){day22=localDay22();render22()}tick();keepAwake();if(S.timer&&S.timer.end>Date.now()){unlockAudio();schedBeep();}}});
 
 load().then(function(){
+  shareSession();
+  const id=new URLSearchParams(location.search).get('session');
+  if(id&&P.concat(rope).some(s=>s.id===id)){
+    history.replaceState(null,'',location.pathname);
+    if(storeOK)startSession(id);
+  }
   if(S.timer&&S.timer.hy==null&&S.timer.interval==null&&S.timer.end<Date.now()-30000)S.timer=null;
   render();
   setInterval(tick,250);
