@@ -6,9 +6,38 @@
 article,details.panel{background:#fff;border:1px solid #dee5dd;border-radius:19px;padding:16px;min-width:0}#grid,.col{display:grid;gap:12px;align-content:start;min-width:0}.hero{background:#103b35;color:white;position:relative;overflow:hidden;border:0;padding:19px}.hero h2{font-size:clamp(26px,5vw,36px);letter-spacing:-1px}.hero small,.hero p{color:#d8e6db}.hero .btn,.accent{background:#dcff86;color:#103b35}.hero .actions{margin-top:15px}.hero button{background:#29564e;color:white}.hero .done{background:#dcff86;color:#103b35}.tag{font-weight:750;font-size:11px;letter-spacing:1.6px;text-transform:uppercase}.macro{display:flex;justify-content:space-between;margin-top:12px}.macro b{display:block;font-size:21px}.bar{height:7px;display:flex;gap:3px;border-radius:7px;overflow:hidden;margin:12px 0}.bar span{background:#138678}.bar span+span{background:#e8a34f}.bar span:last-child{background:#8598ca}summary{cursor:pointer;font-weight:650}details{margin-top:10px}details.panel{margin:0}.item{padding:11px 0;border-bottom:1px solid #e6ece5}.item:last-child{border:0;padding-bottom:0}.item p,details p{font-size:14px}.item .actions{margin:9px 0 0}.item .actions input{width:75px}.item .actions button{padding:7px 10px}.ok{background:#dcff86}.warn,#error{background:#fff1df;color:#794313;padding:12px;border-radius:12px;font-size:14px}.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.meta{margin-top:13px;font-size:13px;color:#526960}#intro{max-width:520px;margin:12vh auto 0}#intro h2{font-size:29px}#intro p{margin:16px 0}.item b{overflow-wrap:anywhere}#error:empty,[hidden]{display:none!important}.compact{padding:8px 10px;font-size:13px}
 @media(min-width:740px){#grid{grid-template-columns:1.08fr 1fr}.hero{padding:25px}.hero p{font-size:16px}}@media(max-width:739px){.col{display:contents}#fuel{order:1}#quick{order:1}#supp{order:2}#vit{order:3}#track{order:4}#info{order:5}#caution{order:6}}
 #quick{padding:10px 15px;background:#e4eedf}#quick button{display:block;width:100%;text-align:left;background:none;padding:3px 0;font-size:13px;min-height:32px}#quick small{display:block}
+#quick,.item,dialog{overflow-wrap:anywhere}
+dialog{padding:0;border:0;border-radius:20px;background:#f3f5ef;color:inherit;width:min(620px,94vw);max-height:90dvh;box-shadow:0 12px 40px #103b3533}
+dialog::backdrop{background:#082c26a8}
+.review{padding:16px}.review h2{font-size:22px}.review .tag{color:#387362}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.pair article{padding:10px;border-radius:12px;font-size:14px}
+.pair article+article{background:#e2eee3;border-color:#c3d9cb}
+.pair b,.pair small{display:block}.pair b{margin:4px 0}
+.pair .change{font-weight:700;color:#874807;margin-top:6px}.pair .warn{padding:7px;font-size:13px}
+.pair details{font-size:13px;margin-top:5px}
+.choices{position:sticky;bottom:0;background:#fff;padding:12px;border-top:1px solid #dee5dd}
+.choices .pair{margin-top:0}.choices button{width:100%}
+#cancel{margin-top:6px;background:transparent}
+#backup{margin-top:12px;text-decoration:underline;background:none;padding:0}
 </style></head>
 <body><main>
 <header><div class="row"><img src="icon.svg" width="36" alt=""><h1>Today</h1></div><button id="load">Importer le plan ↓</button><input id="file" type="file" hidden accept=".json,application/json"></header>
+<dialog id="compare" aria-labelledby="compareTitle">
+<div class="review">
+<small class="tag">Import du plan</small>
+<h2 id="compareTitle">Quelle routine garder ?</h2>
+<p>Dans les deux cas, les séances et la nutrition seront mises à jour. Ton journal restera intact.</p>
+<div id="prior"></div>
+<div class="pair" id="routines"></div>
+<p class="muted">En conservant ta routine, tu gardes aussi les alertes et les créneaux Suivi Muscu des deux plans. Remplacer reprend uniquement le plan importé.</p>
+<button id="backup">Sauvegarder le plan actuel ↓</button>
+</div>
+<div class="choices"><div class="pair">
+<button class="primary" id="keep">Conserver ma routine</button>
+<button id="replace">Remplacer ma routine</button>
+</div><button id="cancel" autofocus>Annuler</button></div>
+</dialog>
 <p id="error" role="alert"></p>
 <article id="intro"><small class="tag">Genome Explorer</small><h2>Ta journée en un coup d’œil</h2><p>Dans le tableau de bord de Genome Explorer, choisis « Exporter mon plan Today ». Importe ensuite le JSON ici, une seule fois par mise à jour.</p><button class="primary" id="start">Choisir mon fichier JSON</button><p class="muted">Le plan et ton journal restent dans ce navigateur. Aucune donnée envoyée au serveur.</p></article>
 <section hidden id="app">
@@ -26,6 +55,7 @@ article,details.panel{background:#fff;border:1px solid #dee5dd;border-radius:19p
 <label>Force<select name="strength"><option value="">Non renseignée</option><option>Stable</option><option>En hausse</option><option>En baisse</option></select></label>
 </div><button class="primary">Enregistrer</button> <small id="saved" role="status"></small></form></article></div>
 <div class="col"><article id="supp"></article><article id="vit"></article><div id="caution"></div>
-<details class="panel" id="info"><summary>Mon plan et mes données</summary><div id="source"></div><p><button id="export">Exporter le journal JSON</button></p><p class="muted">Les prises cochées ici restent dans Today. Évite de les saisir deux fois. Les données locales peuvent disparaître si tu effaces le navigateur.</p></details></div></div>
+<details class="panel" id="info"><summary>Mon plan et mes données</summary><div id="source"></div><div class="actions"><button id="exportPlan">Exporter le plan JSON</button><button id="export">Exporter le journal JSON</button></div>
+<p class="muted">Le plan peut être réimporté ici. Le journal est un fichier séparé. Garde ces deux fichiers privés.</p><p class="muted">Les prises cochées ici restent dans Today. Évite de les saisir deux fois. Les données locales peuvent disparaître si tu effaces le navigateur.</p></details></div></div>
 <p class="meta">Today · <a href="../suivi-muscu/">Ouvrir Suivi Muscu ↗</a></p></section>
-</main><script src="today.js"></script></body></html>
+</main><script src="today.js?v=56a5f7e7e511"></script></body></html>
