@@ -26,6 +26,10 @@ const second={
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'fr-FR'})
+  await page.addInitScript(()=>{
+   const device=JSON.parse(sessionStorage.getItem('browserTest'))||{standalone:true}
+   for(const [key,value] of Object.entries(device))Object.defineProperty(navigator,key,{value})
+  })
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(4000)
@@ -56,10 +60,16 @@ const second={
   const revision=createHash('sha256').update(script).digest('hex').slice(0,12)
   assert.equal(await page.locator('script[src]').getAttribute('src'),'today.js?v='+revision)
   assert(await page.isVisible('#intro'))
+  assert.equal(await text('footer'),'Today · Version '+revision)
   await load('{')
   assert.match(await text('#error'),/incompatible/)
   assert.equal(await plan(),null)
   await load(first)
+  const links='a[href*="suivi-muscu"]'
+  assert.equal(await page.locator(links).count(),0)
+  assert.match(await text('#session'),/Suivi Muscu depuis son icône/)
+  await click('#session button')
+  assert.match(await text('#session'),/Terminée/)
   await fits()
   const items=page.locator('#supp .item')
   await items.nth(0).locator('input').fill('1.25')
@@ -94,6 +104,7 @@ const second={
   await click('#replace')
   await page.reload()
   await fits()
+  assert.equal(await page.locator(links).count(),0)
   assert.deepEqual(await plan(),second)
   assert.deepEqual(await journal(),before)
   for(const selector of ['#quick','#supp']){
@@ -140,6 +151,16 @@ const second={
   assert.match(await text('#quick'),/Aucune prise prévue/)
   assert.match(await text('#supp'),/Produit B/)
   await fits()
+  // Safari sur iPhone, iPad en mode bureau, puis navigateur classique.
+  for(const [agent,platform,touch,expected] of [
+   ['iPhone','iPhone',5,0],['Macintosh','MacIntel',5,0],['Macintosh','MacIntel',0,1]
+  ]){
+   await page.evaluate(device=>sessionStorage.setItem('browserTest',JSON.stringify(device)),
+    {userAgent:agent,platform,maxTouchPoints:touch})
+   await page.reload()
+   assert.equal(await page.locator(links).count(),expected)
+   assert.equal(await text('footer'),'Today · Version '+revision)
+  }
   assert.deepEqual(errors,[])
   console.log('Today · tests réussis à 390 px')
  }finally{await browser.close()}

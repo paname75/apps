@@ -1,5 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id)
+$('version').textContent=new URL(document.currentScript.src).searchParams.get('v')||'locale'
 const today=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 const shift=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
 const index=day=>(new Date(day).getUTCDay()+6)%7
@@ -115,6 +116,9 @@ $('file').onchange=async e=>{
 }
 function go(d){day=d;draw()}
 $('prev').onclick=()=>go(shift(day,-1));$('next').onclick=()=>go(shift(day,1));$('back').onclick=()=>go(today())
+// Sur iOS, un lien hors de Today ouvre Safari avec un historique distinct.
+const separateApps=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||
+ /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 function workout(s){
  const state=read('today.session.1')
  const box=reset('session'),rope=s.id==='run'&&state?.ropeWeek
@@ -122,8 +126,13 @@ function workout(s){
  el(box,'small','SÉANCE  /  '+(rope?'36 min':s.duration)+'  ·  '+fmt(s.steps)+' pas','tag')
  el(box,'h2',rope?'Corde':s.title)
  el(box,'p',rope?'3 tours de 6 intervalles, 60 s de corde et 15 s de pause.':s.detail)
+ if(separateApps){
+  el(box,'p','Pour retrouver ton historique, ouvre Suivi Muscu depuis son icône sur l’écran d’accueil.')
+ }
  const actions=el(box,'div','','actions')
- el(actions,'a','Suivi Muscu →','btn').href='../suivi-muscu/?session='+id
+ if(!separateApps){
+  el(actions,'a','Suivi Muscu →','btn').href='../suivi-muscu/?session='+id
+ }
  const b=button(actions,done?'Enregistrée ✓':log().done?'Terminée ✓':'Marquer faite',()=>{editLog().done=!log().done;write();workout(s)},done||log().done?'done':'')
  b.disabled=done
  if(log().sleep!=null&&log().sleep<6)el(box,'p','Nuit courte. Si tu es somnolent, remplace l’intensité par une marche ou du repos.')
