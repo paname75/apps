@@ -304,6 +304,9 @@ function hyPanel(){
 var run=activity("run","Samedi · Course","A · Endurance facile","45 min",[
   ["Échauffement","5 min très faciles",300],["Course continue","35 min à allure confortable",2100],["Retour au calme","5 min de marche",300]
 ]);
+var bike=activity("bike","Samedi · Vélo d’intérieur","Remplacement · Endurance","45 min",[
+  ["Échauffement","5 min de mise en route",300],["Pédalage régulier","35 min à résistance confortable",2100],["Retour au calme","5 min en diminuant la résistance",300]
+]);
 var rope=activity("rope","Samedi · Corde","B · 3 tours de 6 intervalles","36 min",[
   ["Échauffement","5 min faciles",300],
   ...[1,2,3].map(i=>["Tour "+i,"6 × (60 s de corde + 15 s de pause). Effort contrôlé."+(i<3?" Puis 2 min entre les tours.":""),450]),
@@ -364,7 +367,7 @@ function plan(ex,w,current){
 }
 function daily(s){
   try{
-    const p=JSON.parse(localStorage.getItem('today.plan.1')),day=p?.week?.find(x=>x.id===(s===rope?'run':s.id));
+    const p=JSON.parse(localStorage.getItem('today.plan.1')),day=p?.week?.find(x=>x.id===(s===rope||s===bike?'run':s.id));
     if(p?.schema==='genome.today/1'&&Number.isFinite(day?.kcal)&&Number.isFinite(day.steps))
       return 'Today · '+day.kcal+' kcal · '+day.steps+' pas'+(s===hyrox?' · eau, sans cardio supplémentaire':'');
   }catch{}
@@ -372,7 +375,7 @@ function daily(s){
   if(s===hyrox)return "Effort intense · pas de cardio supplémentaire · eau pendant le circuit";
   return s.activity?"2 350 kcal · "+(s===P[6]?"8 000–10 000":"10 000")+" pas":"2 600 kcal · 8 000 pas";
 }
-function saturday(){return S.ropeWeek?rope:run;}
+function saturday(){return S.bikeWeek?bike:S.ropeWeek?rope:run;}
 function schedule(){return P.map((s,i)=>i===5?saturday():s);}
 var NAMES={};
 legacy.concat(P).forEach(function(s){s.ex.forEach(function(e){NAMES[e.id]=e.n;if(e.b2)NAMES[e.id+"_b2"]=e.b2;});});
@@ -449,7 +452,7 @@ function load(){
   }).catch(function(){storeOK=false;});
 }
 function norm(o){
-  return {cycle:2,week:o.cycle===2?Math.min(5,Math.max(1,parseInt(o.week,10)||1)):1,light:!!o.light,ropeWeek:!!o.ropeWeek,
+  return {cycle:2,week:o.cycle===2?Math.min(5,Math.max(1,parseInt(o.week,10)||1)):1,light:!!o.light,ropeWeek:!!o.ropeWeek,bikeWeek:o.bikeWeek===true,
     log:(o.log&&typeof o.log==="object")?o.log:{},
     cardio:o.cardio?cardioSummary(o.cardio):null,
     supplements:check22(o.supplements),
@@ -462,10 +465,10 @@ function shareSession(){
   try{
     if(!storeOK)return;
     const last={};
-    for(const s of P.concat(rope)){
+    for(const s of P.concat(rope,bike)){
       const rec=lastDone(s.id);if(rec)last[s.id]=localDay22(new Date(rec.t));
     }
-    localStorage.setItem('today.session.1',JSON.stringify({ropeWeek:S.ropeWeek,last}));
+    localStorage.setItem('today.session.1',JSON.stringify({ropeWeek:S.ropeWeek,bikeWeek:!!S.bikeWeek,last}));
   }catch{}
 }
 function save(){
@@ -481,7 +484,7 @@ function fmtT(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=se
 function fmtDur(ms){var m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+"h"+(m%60<10?"0":"")+(m%60);}
 function fmtDate(t){try{return new Date(t).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});}catch(e){return "";}}
 function fmtKg(n){return (Math.round(n*100)/100).toString().replace(".",",");}
-function sess(id){return P.concat(rope,oldWednesday,legacy).find(s=>s.id===id);}
+function sess(id){return P.concat(rope,bike,oldWednesday,legacy).find(s=>s.id===id);}
 function lastOf(key){var a=S.log[key];return a&&a.length?a[a.length-1]:null;}
 function bestOf(key){
   var a=S.log[key]||[],b=null;
@@ -588,7 +591,7 @@ function check22(j){
  return j;
 }
 function backup22(){
- return {cycle:2,light:S.light,ropeWeek:S.ropeWeek,week:S.week,log:S.log,hist:S.hist,cardio:S.cardio,supplements:check22(S.supplements)};
+ return {cycle:2,light:S.light,ropeWeek:S.ropeWeek,bikeWeek:!!S.bikeWeek,week:S.week,log:S.log,hist:S.hist,cardio:S.cardio,supplements:check22(S.supplements)};
 }
 function export22(){
  const a=document.createElement('a');
@@ -751,7 +754,8 @@ function renderHome(){
        '<span class="small muted">'+esc(s.sub)+(s.activity?'':' · '+total+' séries')+' · '+(S.week===5&&S.light&&!s.activity?"allégée":s.dur)+'</span><span class="small muted">'+daily(s)+'</span>'+
        '<span class="small muted">'+(ld?"Faite "+fmtDate(ld.t)+" en "+fmtDur(ld.dur):"Pas encore faite")+'</span>'+
        '</span><span class="go" aria-hidden="true">›</span></button>';
-    if(i===5)h+='<button class="chip" data-a="swap">Samedi · Passer à '+(S.ropeWeek?'la course':'la corde')+'</button>';
+    if(i===5)h+='<div class="row wrap">'+[run,rope,bike].filter(option=>option!==s).map(option=>
+      '<button class="chip" data-a="swap" data-v="'+option.id+'">'+option.name+'</button>').join("")+'</div>';
   });
   app.innerHTML=h;
 }
@@ -925,9 +929,13 @@ document.addEventListener("click",function(ev){
   var a=b.getAttribute("data-a"),v=b.getAttribute("data-v"),k=b.getAttribute("data-k"),x=parseInt(b.getAttribute("data-x"),10);
   if(a==="download22")return export22();
   if(a==="view"){if(v==="supp")day22=localDay22();view=v;ask="";render();window.scrollTo(0,0);}
-  else if(a==="week"){S.week=Math.max(1,S.week+Number(v));if(S.week>5)S.week=1;S.light=false;S.ropeWeek=!S.ropeWeek;save();render();}
+  else if(a==="week"){S.week=Math.max(1,S.week+Number(v));if(S.week>5)S.week=1;S.light=false;S.bikeWeek=false;S.ropeWeek=!S.ropeWeek;save();render();}
   else if(a==="light"){S.light=!S.light;save();render();}
-  else if(a==="swap"){S.ropeWeek=!S.ropeWeek;save();render();}
+  else if(a==="swap"){
+    S.bikeWeek=v==="bike";
+    if(!S.bikeWeek)S.ropeWeek=v==="rope";
+    save();render();
+  }
   else if(a==="sled"){
     const row=S.cur.sets[hyrox.ex[x].id][0];
     row.sled=row.sled==="pull"?"push":"pull";save();render();
@@ -988,7 +996,7 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 load().then(function(){
   shareSession();
   const id=new URLSearchParams(location.search).get('session');
-  if(id&&P.concat(rope).some(s=>s.id===id)){
+  if(id&&P.concat(rope,bike).some(s=>s.id===id)){
     history.replaceState(null,'',location.pathname);
     if(storeOK)startSession(id);
   }

@@ -121,11 +121,12 @@ const separateApps=matchMedia('(display-mode: standalone)').matches||navigator.s
  /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 function workout(s){
  const state=read('today.session.1')
- const box=reset('session'),rope=s.id==='run'&&state?.ropeWeek
- const id=rope?'rope':s.id,done=state?.last?.[id]===day
- el(box,'small','SÉANCE  /  '+(rope?'36 min':s.duration)+'  ·  '+fmt(s.steps)+' pas','tag')
- el(box,'h2',rope?'Corde':s.title)
- el(box,'p',rope?'3 tours de 6 intervalles, 60 s de corde et 15 s de pause.':s.detail)
+ const box=reset('session'),bike=s.id==='run'&&state?.bikeWeek===true,rope=s.id==='run'&&state?.ropeWeek
+ const id=bike?'bike':rope?'rope':s.id,done=state?.last?.[id]===day
+ el(box,'small','SÉANCE  /  '+(bike?'45 min':rope?'36 min':s.duration)+'  ·  '+fmt(s.steps)+' pas','tag')
+ el(box,'h2',bike?'Vélo d’intérieur':rope?'Corde':s.title)
+ el(box,'p',bike?'5 min d’échauffement, 35 min de pédalage, 5 min de retour au calme.':
+  rope?'3 tours de 6 intervalles, 60 s de corde et 15 s de pause.':s.detail)
  if(separateApps){
   el(box,'p','Pour retrouver ton historique, ouvre Suivi Muscu depuis son icône sur l’écran d’accueil.')
  }
